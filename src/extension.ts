@@ -338,6 +338,84 @@ export async function activate(context: vscode.ExtensionContext) {
 		client.sendNotification("VizAction", { id: id, action: "saveTheme", file: file });
 		return file;
 	}
+	// A request "VizExport" to the server; an alert of Java's comes back as
+	// "message".
+	async function vizExport(params: any): Promise<any> {
+		const result: any = await client.sendRequest("VizExport", params);
+		if (result && result.message)
+			await vscode.window.showErrorMessage(result.message, { modal: true });
+		return result;
+	}
+
+	// File > Export To > Dot, XML and Predicate (VizGUI.doExportDot,
+	// doExportXml and doExportPred).
+	async function fileMenu(data: { id: number, item: string }) {
+		if (data.item === "predicate") {
+			const result = await vizExport({ id: data.id, export: "predicate" });
+			if (result && typeof result.text === "string") {
+				const doc = await vscode.workspace.openTextDocument({ content: result.text, language: "alloy" });
+				await vscode.window.showTextDocument(doc, { preview: false });
+			}
+			return;
+		}
+		const filters: { [name: string]: string[] } = data.item === "dot" ? { ".dot graph files": ["dot"] } : { ".xml XML files": ["xml"] };
+		const uri = await vscode.window.showSaveDialog({ filters: filters });
+		if (uri)
+			await vizExport({ id: data.id, export: data.item, file: uri.fsPath });
+	}
+
+	// "Export to PNG or PDF" of GraphViewer: the dialog shows what the server
+	// gives first.
+	async function exportDialog(data: { id: number, pane: number }) {
+		const result = await vizExport({ id: data.id, export: "imageDialog", pane: data.pane });
+		if (result && result.width !== undefined && _vizPanel)
+			_vizPanel.webview.postMessage({ method: "exportDialog", data: { ...result, id: data.id, pane: data.pane } });
+	}
+
+	function exportDialogDone(close: boolean) {
+		if (_vizPanel)
+			_vizPanel.webview.postMessage({ method: "exportDialogDone", data: { close: close } });
+	}
+
+	// The OK button of the dialog: Java's checks, then the file.
+	async function exportImage(data: any) {
+		if (data.kind === "pdf") {
+			if (data.dpi < 50 || data.dpi > 3000) {
+				await vscode.window.showErrorMessage("The DPI must be between 50 and 3000.", { modal: true });
+				exportDialogDone(false);
+				return;
+			}
+		} else if (data.widthInPixel !== undefined && (data.widthInPixel > 4000 || data.heightInPixel > 4000)) {
+			const answer = await vscode.window.showWarningMessage(
+				"The image dimension (" + data.widthInPixel + "x" + data.heightInPixel + ") is very large. Are you sure?",
+				{ modal: true }, "Yes", "No");
+			if (answer !== "Yes") {
+				exportDialogDone(false);
+				return;
+			}
+		}
+		exportDialogDone(true);
+		const filters: { [name: string]: string[] } = data.kind === "pdf" ? { "PDF file": ["pdf"] } : { "PNG file": ["png"] };
+		const uri = await vscode.window.showSaveDialog({ filters: filters });
+		if (!uri)
+			return;
+		if (data.kind === "pdf") {
+			const result = await vizExport({ id: data.id, export: "pdf", pane: data.pane, dpi: Math.trunc(data.dpi), file: uri.fsPath });
+			if (result && !result.message && _vizPanel)
+				_vizPanel.webview.postMessage({ method: "exportDone", data: { dpi: data.dpi } });
+			return;
+		}
+		const drawing = await vizExport({ id: data.id, export: "pngDrawing", pane: data.pane, scale: data.scale });
+		if (drawing && drawing.commands && _vizPanel)
+			_vizPanel.webview.postMessage({ method: "renderPng", data: { id: data.id, pane: data.pane, scale: data.scale, dpi: data.dpi, file: uri.fsPath, drawing: drawing } });
+	}
+
+	async function pngPixels(data: any) {
+		const result = await vizExport({ id: data.id, export: "png", pane: data.pane, scale: data.scale, dpi: data.dpi, file: data.file, pixels: data.pixels });
+		if (result && !result.message && _vizPanel)
+			_vizPanel.webview.postMessage({ method: "exportDone", data: { dpi: data.dpi } });
+	}
+
 	async function themeMenu(data: { id: number, item: string, themeFile: string, changedStates: number }) {
 		const id = data.id;
 		let themeFile = data.themeFile;
@@ -391,7 +469,7 @@ export async function activate(context: vscode.ExtensionContext) {
 				{ enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.file(context.extensionPath)] }
 			);
 			_vizPanel.webview.html = vizWebViewContent;
-			_vizPanel.webview.onDidReceiveMessage((req: { method: "ready" | "measuredTexts" | "viewerEvent" | "vizAction" | "themeMenu" | "closeGraph", data: any }) => {
+			_vizPanel.webview.onDidReceiveMessage((req: { method: "ready" | "measuredTexts" | "viewerEvent" | "vizAction" | "themeMenu" | "fileMenu" | "exportDialog" | "exportImage" | "pngPixels" | "closeGraph", data: any }) => {
 				switch (req.method) {
 					case "ready":
 						vizPanelReady = true;
@@ -413,6 +491,18 @@ export async function activate(context: vscode.ExtensionContext) {
 						break;
 					case "themeMenu":
 						themeMenu(req.data);
+						break;
+					case "fileMenu":
+						fileMenu(req.data);
+						break;
+					case "exportDialog":
+						exportDialog(req.data);
+						break;
+					case "exportImage":
+						exportImage(req.data);
+						break;
+					case "pngPixels":
+						pngPixels(req.data);
 						break;
 					case "closeGraph":
 						client.sendNotification("CloseGraph", req.data);

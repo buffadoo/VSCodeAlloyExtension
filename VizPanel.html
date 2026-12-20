@@ -26,6 +26,17 @@
         .menu { position: absolute; display: none; background: #f0f0f0; border: 1px solid #a0a0a0; z-index: 10;
                 font: 12px "Lucida Grande", sans-serif; box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3); }
         .menu div { padding: 3px 18px; cursor: default; white-space: nowrap; }
+        #exportDialog { position: fixed; inset: 0; display: none; background: rgba(0, 0, 0, 0.2); z-index: 20;
+                        align-items: center; justify-content: center; }
+        #exportDialog .box { background: #eeeeee; border: 1px solid #a0a0a0; padding: 10px 14px; min-width: 420px; }
+        #exportDialog .title { font-weight: bold; margin-bottom: 8px; }
+        #exportDialog label { display: block; margin: 4px 0; }
+        #exportDialog .indent { margin-left: 20px; padding: 2px 0; }
+        #exportDialog input:not([type]) { width: 100px; }
+        #exportDialog input:disabled { background: #ffffff; color: #808080; }
+        #exportMsg { color: #ff0000; }
+        #exportDialog .buttons { text-align: right; margin-top: 10px; }
+        #exportDialog .buttons button { margin-left: 6px; }
         .menu div:hover { background: #3875d7; color: #ffffff; }
         #menubar { display: flex; flex: none; background: #f6f6f6; border-bottom: 1px solid #c0c0c0;
                    font: 12px "Lucida Grande", sans-serif; }
@@ -64,7 +75,7 @@
 </head>
 
 <body>
-    <div id="menubar"><span id="themeMenuButton">Theme</span></div>
+    <div id="menubar"><span id="fileMenuButton">File</span><span id="themeMenuButton">Theme</span></div>
     <div id="main">
     <div id="themePanel"><div id="themeTree"></div><div id="themeOptions"></div></div>
     <div id="right">
@@ -79,6 +90,32 @@
         <div data-kind="zoomIn">Zoom In</div>
         <div data-kind="zoomOut">Zoom Out</div>
         <div data-kind="zoomToFit">Zoom to Fit</div>
+        <div data-kind="export">Export to PNG or PDF</div>
+    </div>
+    <div id="fileMenu" class="menu">
+        <div id="exportToItem">Export To &#x25B8;</div>
+    </div>
+    <div id="exportMenu" class="menu">
+        <div data-item="dot">Dot...</div>
+        <div data-item="xml">XML...</div>
+        <div data-item="predicate">Predicate...</div>
+    </div>
+    <div id="exportDialog">
+        <div class="box">
+            <div class="title">Export as PNG or PDF</div>
+            <label><input type="radio" name="exportKind" id="exportB1" checked> As a PNG with the window's current magnification:</label>
+            <div class="indent" id="exportW"></div>
+            <div class="indent" id="exportH"></div>
+            <div>&nbsp;</div>
+            <label><input type="radio" name="exportKind" id="exportB2"> As a PNG with a specific width, height, and resolution:</label>
+            <div class="indent">Width: <input id="exportW1"><span id="exportW2"></span></div>
+            <div class="indent">Height: <input id="exportH1"><span id="exportH2"></span></div>
+            <div class="indent">Resolution: <input id="exportD1"> dots per inch</div>
+            <div class="indent" id="exportMsg">&nbsp;</div>
+            <label><input type="radio" name="exportKind" id="exportB3"> As a PDF with the given resolution:</label>
+            <div class="indent">Resolution: <input id="exportDp1"> dots per inch</div>
+            <div class="buttons"><button id="exportOk">OK</button><button id="exportCancel">Cancel</button></div>
+        </div>
     </div>
     <div id="projectionMenu" class="menu"></div>
     <div id="themeMenu" class="menu">
@@ -621,6 +658,194 @@
             });
         }
 
+        // File > Export To: the extension chooses the file and asks the
+        // server for the export.
+        const fileMenu = document.getElementById("fileMenu"), exportMenu = document.getElementById("exportMenu");
+        document.getElementById("fileMenuButton").addEventListener("click", ev => {
+            const r = ev.target.getBoundingClientRect();
+            fileMenu.style.left = (r.left + window.scrollX) + "px";
+            fileMenu.style.top = (r.bottom + window.scrollY) + "px";
+            fileMenu.style.display = "block";
+        });
+        document.getElementById("exportToItem").addEventListener("click", ev => {
+            const r = ev.target.getBoundingClientRect();
+            exportMenu.style.left = (r.right + window.scrollX) + "px";
+            exportMenu.style.top = (r.top + window.scrollY) + "px";
+            exportMenu.style.display = "block";
+        });
+        for (const item of exportMenu.children)
+            item.addEventListener("click", () => {
+                hideMenus();
+                if (currentId !== null && vscode)
+                    vscode.postMessage({ method: "fileMenu", data: { id: currentId, item: item.dataset.item } });
+            });
+
+        // The dialog of GraphViewer.alloySaveAs, with the checks of
+        // alloyRefresh. Java keeps the last resolution in oldDPI.
+        let oldDPI = 72;
+        let exportState = null;
+        const ex = name => document.getElementById("export" + name);
+        // Java's Double.parseDouble, which throws for text that is not a
+        // number; here null.
+        function javaParseDouble(text) {
+            const m = /^[\s\x00-\x20]*[+-]?(NaN|Infinity|(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?[fFdD]?)[\s\x00-\x20]*$/.exec(text);
+            if (!m)
+                return null;
+            return Number(text.trim().replace(/[fFdD]$/, ""));
+        }
+        // Java's Double.toString.
+        function javaDouble(x) {
+            if (Number.isNaN(x))
+                return "NaN";
+            if (!Number.isFinite(x))
+                return x > 0 ? "Infinity" : "-Infinity";
+            const a = Math.abs(x);
+            if (x === 0)
+                return Object.is(x, -0) ? "-0.0" : "0.0";
+            if (a >= 1e-3 && a < 1e7) {
+                const t = String(x);
+                return t.includes(".") ? t : t + ".0";
+            }
+            const [mant, exp] = x.toExponential().split("e");
+            return (mant.includes(".") ? mant : mant + ".0") + "E" + Number(exp);
+        }
+        function exportRefresh(who) {
+            const st = exportState, w1 = ex("W1"), h1 = ex("H1"), d1 = ex("D1"), msg = ex("Msg");
+            for (const f of [w1, h1, d1])
+                f.style.background = "";
+            let bad = false;
+            let w = javaParseDouble(w1.value), h = javaParseDouble(h1.value), d = javaParseDouble(d1.value);
+            if (w === null) w = 0;
+            if (h === null) h = 0;
+            if (d === null) d = 0;
+            if (who === 1) {
+                h = Math.trunc(w * 100 / st.ratio) / 100;
+                h1.value = javaDouble(h);
+            }
+            if (who === 2) {
+                w = Math.trunc(h * 100 * st.ratio) / 100;
+                w1.value = javaDouble(w);
+            }
+            const badColor = "rgb(255, 200, 200)";
+            if (!(d >= 0.01) || !(d <= 10000)) {
+                bad = true;
+                d1.style.background = badColor;
+                msg.textContent = "DPI must be between 0.01 and 10000";
+            }
+            if (!(h >= 0.01) || !(h <= 10000)) {
+                bad = true;
+                h1.style.background = badColor;
+                msg.textContent = "Height must be between 0.01 and 10000";
+                if (who === 1)
+                    h1.value = "";
+            }
+            if (!(w >= 0.01) || !(w <= 10000)) {
+                bad = true;
+                w1.style.background = badColor;
+                msg.textContent = "Width must be between 0.01 and 10000";
+                if (who === 2)
+                    w1.value = "";
+            }
+            if (bad) {
+                ex("W2").textContent = " inches";
+                ex("H2").textContent = " inches";
+                return 0;
+            }
+            msg.innerHTML = "&nbsp;";
+            ex("W2").textContent = " inches (" + Math.trunc(w * d) + " pixels)";
+            ex("H2").textContent = " inches (" + Math.trunc(h * d) + " pixels)";
+            return Math.trunc(w * d);
+        }
+        function exportKind() {
+            const b2 = ex("B2").checked, b3 = ex("B3").checked;
+            ex("W1").disabled = ex("H1").disabled = ex("D1").disabled = !b2;
+            ex("Dp1").disabled = !b3;
+            ex("Msg").innerHTML = "&nbsp;";
+            if (b2)
+                exportRefresh(1);
+            else
+                for (const f of [ex("W1"), ex("H1"), ex("D1")])
+                    f.style.background = "";
+        }
+        for (const b of ["B1", "B2", "B3"])
+            ex(b).addEventListener("change", exportKind);
+        let refreshing = false;
+        for (const [field, who] of [["W1", 1], ["H1", 2], ["D1", 3]])
+            ex(field).addEventListener("input", () => {
+                if (refreshing)
+                    return;
+                refreshing = true;
+                exportRefresh(who);
+                refreshing = false;
+            });
+        function openExportDialog(data) {
+            exportState = data;
+            ex("W").textContent = "Width: " + data.pixelWidth + " pixels";
+            ex("H").textContent = "Height: " + data.pixelHeight + " pixels";
+            ex("W1").value = data.width;
+            ex("H1").value = data.height;
+            ex("D1").value = String(Math.trunc(oldDPI));
+            ex("Dp1").value = String(Math.trunc(oldDPI));
+            ex("B1").checked = true;
+            exportRefresh(0);
+            exportKind();
+            ex("Dialog").style.display = "flex";
+        }
+        ex("Cancel").addEventListener("click", () => {
+            ex("Dialog").style.display = "none";
+        });
+        ex("Ok").addEventListener("click", () => {
+            const st = exportState;
+            const data = { id: st.id, pane: st.pane };
+            if (ex("B2").checked) {
+                const widthInPixel = exportRefresh(3);
+                if (ex("Msg").textContent.trim().length > 0)
+                    return;
+                data.kind = "png";
+                data.dpi = javaParseDouble(ex("D1").value);
+                data.scale = widthInPixel / st.totalWidth;
+                data.widthInPixel = widthInPixel;
+                data.heightInPixel = Math.trunc(st.totalHeight * data.scale);
+            } else if (ex("B3").checked) {
+                let dpi = javaParseDouble(ex("Dp1").value);
+                if (dpi === null)
+                    dpi = -1;
+                data.kind = "pdf";
+                data.dpi = dpi;
+            } else {
+                data.kind = "png";
+                data.dpi = 72;
+                data.scale = st.scale;
+            }
+            if (vscode)
+                vscode.postMessage({ method: "exportImage", data: data });
+        });
+        // The pixels of the PNG: the server's drawing on a canvas of the size
+        // of the image, as RGB in base64.
+        function renderPng(data) {
+            const d = data.drawing;
+            const canvas = document.createElement("canvas");
+            canvas.width = d.width;
+            canvas.height = d.height;
+            const ctx = canvas.getContext("2d");
+            run(ctx, d.commands, 12);
+            const rgba = ctx.getImageData(0, 0, d.width, d.height).data;
+            const rgb = new Uint8Array(d.width * d.height * 3);
+            for (let i = 0, j = 0; i < rgba.length; i += 4) {
+                rgb[j++] = rgba[i];
+                rgb[j++] = rgba[i + 1];
+                rgb[j++] = rgba[i + 2];
+            }
+            let binary = "";
+            for (let i = 0; i < rgb.length; i += 0x8000)
+                binary += String.fromCharCode.apply(null, rgb.subarray(i, i + 0x8000));
+            data.pixels = btoa(binary);
+            delete data.drawing;
+            window.lastPng = data;
+            if (vscode)
+                vscode.postMessage({ method: "pngPixels", data: data });
+        }
+
         // The Theme menu and the Magic Layout button: the extension asks
         // Java's questions and chooses the files, and then sends the action.
         function themeMenuItem(item) {
@@ -673,6 +898,17 @@
             } else if (req.method === "showGraph") {
                 if (req.data.id === currentId)
                     drawPane(req.data.pane, req.data);
+            } else if (req.method === "exportDialog") {
+                openExportDialog(req.data);
+            } else if (req.method === "exportDialogDone") {
+                // The dialog closes when the user chose a file, and stays
+                // open after a refused size or resolution.
+                if (req.data.close)
+                    ex("Dialog").style.display = "none";
+            } else if (req.method === "exportDone") {
+                oldDPI = req.data.dpi;
+            } else if (req.method === "renderPng") {
+                renderPng(req.data);
             }
         });
 
@@ -762,18 +998,28 @@
 
         function hideMenus() {
             popup.style.display = "none";
+            fileMenu.style.display = "none";
+            exportMenu.style.display = "none";
             projectionMenu.style.display = "none";
             themeMenu.style.display = "none";
         }
         for (const item of popup.children)
             item.addEventListener("click", () => {
                 hideMenus();
-                if (popupPane !== null)
+                if (popupPane === null)
+                    return;
+                if (item.dataset.kind === "export") {
+                    if (currentId !== null && vscode)
+                        vscode.postMessage({ method: "exportDialog", data: { id: currentId, pane: popupPane.index } });
+                } else {
                     sendEvent(popupPane, item.dataset.kind, 0, 0);
+                }
             });
         window.addEventListener("mousedown", ev => {
             if (!popup.contains(ev.target) && !projectionMenu.contains(ev.target) && !themeMenu.contains(ev.target)
-                && ev.target.tagName !== "CANVAS" && ev.target.id !== "projection" && ev.target.id !== "themeMenuButton")
+                && !fileMenu.contains(ev.target) && !exportMenu.contains(ev.target)
+                && ev.target.tagName !== "CANVAS" && ev.target.id !== "projection" && ev.target.id !== "themeMenuButton"
+                && ev.target.id !== "fileMenuButton")
                 hideMenus();
         });
         if (vscode) vscode.postMessage({ method: "ready" });
