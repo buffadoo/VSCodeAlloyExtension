@@ -8,11 +8,20 @@
     <style>
         body { margin: 0; padding: 0; background: #ffffff; overflow: auto; }
         canvas { display: block; }
+        #popup { position: absolute; display: none; background: #f0f0f0; border: 1px solid #a0a0a0;
+                 font: 12px "Lucida Grande", sans-serif; box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3); }
+        #popup div { padding: 3px 18px; cursor: default; }
+        #popup div:hover { background: #3875d7; color: #ffffff; }
     </style>
 </head>
 
 <body>
     <canvas id="graph" width="0" height="0"></canvas>
+    <div id="popup">
+        <div data-kind="zoomIn">Zoom In</div>
+        <div data-kind="zoomOut">Zoom Out</div>
+        <div data-kind="zoomToFit">Zoom to Fit</div>
+    </div>
 
     <script>
         // The visualizer of the C++ language server. The server sends the
@@ -20,7 +29,10 @@
         // measures them with the font of Java's Artist, Lucida Grande 12, and
         // sends the bounds back. The server then sends the calls with which
         // Java's Artist draws the laid-out graph ("showGraph"), and the
-        // webview makes the same calls on a canvas.
+        // webview makes the same calls on a canvas. The mouse events and the
+        // Zoom actions of the popup menu go to the server, which keeps the
+        // state of Java's GraphViewer and sends a new drawing when Java
+        // repaints.
         const vscode = typeof acquireVsCodeApi === "function" ? acquireVsCodeApi() : null;
         const canvas = document.getElementById("graph");
 
@@ -80,7 +92,7 @@
         // background, as Java's GraphViewer does.
         function draw(graph) {
             const ratio = window.devicePixelRatio || 1;
-            const width = Math.ceil(graph.width * graph.scale), height = Math.ceil(graph.height * graph.scale);
+            const width = graph.width, height = graph.height;
             canvas.width = Math.ceil(width * ratio);
             canvas.height = Math.ceil(height * ratio);
             canvas.style.width = width + "px";
@@ -133,8 +145,102 @@
                 if (vscode) vscode.postMessage({ method: "measuredTexts", data: measured });
                 window.lastMeasured = measured;
             } else if (req.method === "showGraph") {
+                if (currentId !== null && currentId !== req.data.id && vscode)
+                    vscode.postMessage({ method: "closeGraph", data: { id: currentId } });
+                currentId = req.data.id;
                 draw(req.data);
             }
+        });
+
+        // The graph that the canvas shows, and the mouse events for it. Moves
+        // and drags are sent at most once per frame.
+        let currentId = null;
+        let leftButtonDown = false;
+        let pendingMove = null;
+        const popup = document.getElementById("popup");
+
+        function sendEvent(kind, x, y) {
+            if (currentId === null || !vscode)
+                return;
+            vscode.postMessage({ method: "viewerEvent", data: {
+                id: currentId, kind: kind, x: Math.floor(x), y: Math.floor(y),
+                viewportWidth: window.innerWidth, viewportHeight: window.innerHeight } });
+        }
+
+        function canvasPoint(ev) {
+            const r = canvas.getBoundingClientRect();
+            return [ev.clientX - r.left, ev.clientY - r.top];
+        }
+
+        function sendMove(kind, ev) {
+            const first = pendingMove === null;
+            pendingMove = [kind].concat(canvasPoint(ev));
+            if (first)
+                requestAnimationFrame(() => {
+                    sendEvent(pendingMove[0], pendingMove[1], pendingMove[2]);
+                    pendingMove = null;
+                });
+        }
+
+        function flushMove() {
+            if (pendingMove !== null) {
+                sendEvent(pendingMove[0], pendingMove[1], pendingMove[2]);
+                pendingMove = null;
+            }
+        }
+
+        canvas.addEventListener("mousemove", ev => {
+            if (popup.style.display === "block")
+                return;
+            sendMove(leftButtonDown ? "drag" : "move", ev);
+        });
+        window.addEventListener("mousemove", ev => {
+            if (leftButtonDown && ev.target !== canvas)
+                sendMove("drag", ev);
+        });
+        canvas.addEventListener("mousedown", ev => {
+            if (ev.button === 0 && popup.contains(ev.target))
+                return;
+            hidePopup();
+            flushMove();
+            const [x, y] = canvasPoint(ev);
+            if (ev.button === 2 || (ev.button === 0 && ev.ctrlKey)) {
+                sendEvent("popup", x, y);
+                popup.style.left = (ev.pageX) + "px";
+                popup.style.top = (ev.pageY) + "px";
+                popup.style.display = "block";
+            } else if (ev.button === 0) {
+                leftButtonDown = true;
+                sendEvent("press", x, y);
+            }
+            ev.preventDefault();
+        });
+        window.addEventListener("mouseup", ev => {
+            if (ev.button !== 0 || !leftButtonDown)
+                return;
+            leftButtonDown = false;
+            flushMove();
+            const [x, y] = canvasPoint(ev);
+            sendEvent("release", x, y);
+        });
+        canvas.addEventListener("mouseleave", () => {
+            if (!leftButtonDown && popup.style.display !== "block") {
+                flushMove();
+                sendEvent("exit", 0, 0);
+            }
+        });
+        canvas.addEventListener("contextmenu", ev => ev.preventDefault());
+        function hidePopup() {
+            popup.style.display = "none";
+        }
+        for (const item of popup.children)
+            item.addEventListener("click", () => {
+                hidePopup();
+                sendEvent(item.dataset.kind, 0, 0);
+            });
+        window.addEventListener("mousedown", ev => {
+            if (!popup.contains(ev.target) && ev.target !== canvas)
+                hidePopup();
         });
         if (vscode) vscode.postMessage({ method: "ready" });
     </script>

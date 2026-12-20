@@ -311,6 +311,9 @@ export async function activate(context: vscode.ExtensionContext) {
 	let _vizPanel: vscode.WebviewPanel | null = null;
 	let vizPanelReady = false;
 	let vizPanelQueue: any[] = [];
+	// The graph that the panel shows, which the server forgets when the
+	// panel closes.
+	let vizGraphId: number | null = null;
 	function postToVizPanel(message: any) {
 		if (!_vizPanel) {
 			vizPanelReady = false;
@@ -322,7 +325,7 @@ export async function activate(context: vscode.ExtensionContext) {
 				{ enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.file(context.extensionPath)] }
 			);
 			_vizPanel.webview.html = vizWebViewContent;
-			_vizPanel.webview.onDidReceiveMessage((req: { method: "ready" | "measuredTexts", data: any }) => {
+			_vizPanel.webview.onDidReceiveMessage((req: { method: "ready" | "measuredTexts" | "viewerEvent" | "closeGraph", data: any }) => {
 				switch (req.method) {
 					case "ready":
 						vizPanelReady = true;
@@ -333,16 +336,28 @@ export async function activate(context: vscode.ExtensionContext) {
 					case "measuredTexts":
 						client.sendNotification("MeasuredTexts", req.data);
 						break;
+					case "viewerEvent":
+						client.sendNotification("ViewerEvent", req.data);
+						break;
+					case "closeGraph":
+						client.sendNotification("CloseGraph", req.data);
+						break;
 				}
 			});
 			_vizPanel.onDidDispose(() => {
 				_vizPanel = null;
+				if (vizGraphId !== null)
+					client.sendNotification("CloseGraph", { id: vizGraphId });
+				vizGraphId = null;
 			});
 		} else if (!_vizPanel.visible) {
 			_vizPanel.reveal(_vizPanel.viewColumn, true);
 		}
-		if (message.method === "showGraph" && message.data.file)
-			_vizPanel.title = "Alloy Visualizer: " + path.basename(message.data.file);
+		if (message.method === "showGraph") {
+			vizGraphId = message.data.id;
+			if (message.data.file)
+				_vizPanel.title = "Alloy Visualizer: " + path.basename(message.data.file);
+		}
 		if (vizPanelReady)
 			_vizPanel.webview.postMessage(message);
 		else
