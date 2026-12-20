@@ -72,6 +72,19 @@
         #themeOptions .check { cursor: default; white-space: nowrap; user-select: none; }
         #themeOptions .check.inherited { color: #808080; }
         #themeOptions .check.disabled { color: #b0b0b0; }
+        #evaluatorPanel { display: none; flex-direction: column; flex: none; width: 400px; min-width: 150px;
+                          resize: horizontal; overflow: hidden; border-right: 1px solid #c0c0c0; background: #ffffff; }
+        #evaluatorText { flex: 1 1 auto; overflow: auto; padding: 4px; font: 14px Verdana, Helvetica, sans-serif; }
+        #evaluatorText div { white-space: pre-wrap; overflow-wrap: anywhere; }
+        #evaluatorText .bold { font-weight: bold; }
+        #evaluatorText .good { color: #0000ff; }
+        #evaluatorText .bad { color: #ff0000; }
+        #evaluatorText .mono { font: 14px "Input Mono", "DejaVu Sans Mono", "Courier New", Courier, monospace;
+                               white-space: pre; }
+        #evaluatorText div.table { line-height: 1; }
+        #evaluatorText hr { border: none; border-top: 1px solid #c0c0c0; margin: 0; }
+        #evaluatorInput { width: 100%; box-sizing: border-box; border: none; outline: none; padding: 0;
+                          font: 14px Verdana, Helvetica, sans-serif; }
     </style>
 </head>
 
@@ -79,6 +92,7 @@
     <div id="menubar"><span id="fileMenuButton">File</span><span id="instanceMenuButton">Instance</span><span id="themeMenuButton">Theme</span></div>
     <div id="main">
     <div id="themePanel"><div id="themeTree"></div><div id="themeOptions"></div></div>
+    <div id="evaluatorPanel"><div id="evaluatorText"></div></div>
     <div id="right">
     <div id="toolbar"></div>
     <canvas id="trace" height="50"></canvas>
@@ -390,6 +404,7 @@
             makeViews(v);
             const open = v.settingsOpen === 1;
             makeThemePanel(open ? v.themePanel : null);
+            makeEvaluatorPanel(v.evaluator);
             drawTrace();
         }
 
@@ -624,6 +639,61 @@
                 }
             }
             return document.createElement("span");
+        }
+
+        // The evaluator panel of VizGUI, Java's OurConsole: the paragraphs of
+        // its text with their indent and styles, then the divider and the
+        // input area, where Enter evaluates the input and UP and DOWN recall
+        // old inputs.
+        const evaluatorText = document.getElementById("evaluatorText");
+        const evaluatorInput = document.createElement("input");
+        evaluatorInput.id = "evaluatorInput";
+        evaluatorInput.type = "text";
+        evaluatorInput.spellcheck = false;
+        let evaluatorInputChanges = null;
+        evaluatorInput.addEventListener("keydown", ev => {
+            const actions = { Enter: "evaluate", ArrowUp: "evaluatorUp", ArrowDown: "evaluatorDown" };
+            if (!actions[ev.key] || ev.ctrlKey || ev.metaKey || ev.altKey)
+                return;
+            ev.preventDefault();
+            sendAction({ action: actions[ev.key], text: evaluatorInput.value });
+        });
+        function makeEvaluatorPanel(evaluator) {
+            const div = document.getElementById("evaluatorPanel");
+            if (!evaluator) {
+                div.style.display = "none";
+                evaluatorInputChanges = null;
+                return;
+            }
+            const opening = div.style.display !== "flex";
+            div.style.display = "flex";
+            const count = evaluatorText.querySelectorAll("div").length;
+            evaluatorText.textContent = "";
+            for (const p of evaluator.paragraphs) {
+                const para = document.createElement("div");
+                para.style.paddingLeft = p.indent + "px";
+                for (const r of p.runs) {
+                    const span = document.createElement("span");
+                    span.className = r.style;
+                    // A newline at the end of a paragraph ends the div.
+                    span.textContent = r.text.endsWith("\n") ? r.text.slice(0, -1) : r.text;
+                    para.appendChild(span);
+                    if (r.style === "mono")
+                        para.className = "table";
+                }
+                if (para.textContent === "")
+                    para.appendChild(document.createElement("br"));
+                evaluatorText.appendChild(para);
+            }
+            evaluatorText.appendChild(document.createElement("hr"));
+            evaluatorText.appendChild(evaluatorInput);
+            if (evaluatorInputChanges !== evaluator.inputChanges) {
+                evaluatorInput.value = evaluator.input;
+                evaluatorInputChanges = evaluator.inputChanges;
+            }
+            if (opening || evaluator.paragraphs.length !== count)
+                evaluatorText.scrollTop = evaluatorText.scrollHeight;
+            evaluatorInput.focus();
         }
 
         // The theme panel: the tree, with the rows indented by their depth,
