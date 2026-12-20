@@ -32,6 +32,7 @@ const ACTIVATION_DEBUG = false;
 let lsProc: ChildProcess | undefined;
 let client: LanguageClient;
 let alloyWebViewContent: string;
+let vizWebViewContent: string;
 let latestInstanceLink : string | null = null;
 let outputChannel: vscode.OutputChannel;
 
@@ -57,6 +58,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	outputChannel.appendLine("alloyJar: " + alloyJar);
 	
 	alloyWebViewContent = fs.readFileSync(context.asAbsolutePath("AlloyPanel.html")).toString();
+	vizWebViewContent = fs.readFileSync(context.asAbsolutePath("VizPanel.html")).toString();
 	
 
 	let disposable = vscode.commands.registerCommand('alloy.executeCommand', (uri: String, ind: number, line: number, char: number) => {
@@ -221,6 +223,16 @@ export async function activate(context: vscode.ExtensionContext) {
 			});
 		});
 
+		// The visualizer of the C++ language server: it sends the texts of
+		// a graph to be measured by the webview, and then the drawing of
+		// the graph.
+		client.onNotification("alloy/measureTexts", params => {
+			postToVizPanel({ method: "measureTexts", data: params });
+		});
+		client.onNotification("alloy/showGraph", (params: { file: string }) => {
+			postToVizPanel({ method: "showGraph", data: params });
+		});
+
 		outputChannel.appendLine("Notification handlers registered");
 	});
 
@@ -293,6 +305,49 @@ export async function activate(context: vscode.ExtensionContext) {
 
 		return _webViewPanel;
 	};
+
+	// The panel of the visualizer of the C++ language server. Messages are
+	// kept until its webview says it is ready.
+	let _vizPanel: vscode.WebviewPanel | null = null;
+	let vizPanelReady = false;
+	let vizPanelQueue: any[] = [];
+	function postToVizPanel(message: any) {
+		if (!_vizPanel) {
+			vizPanelReady = false;
+			vizPanelQueue = [];
+			_vizPanel = vscode.window.createWebviewPanel(
+				"alloyVisualizer",
+				"Alloy Visualizer",
+				{ viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
+				{ enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.file(context.extensionPath)] }
+			);
+			_vizPanel.webview.html = vizWebViewContent;
+			_vizPanel.webview.onDidReceiveMessage((req: { method: "ready" | "measuredTexts", data: any }) => {
+				switch (req.method) {
+					case "ready":
+						vizPanelReady = true;
+						for (const queued of vizPanelQueue)
+							_vizPanel!.webview.postMessage(queued);
+						vizPanelQueue = [];
+						break;
+					case "measuredTexts":
+						client.sendNotification("MeasuredTexts", req.data);
+						break;
+				}
+			});
+			_vizPanel.onDidDispose(() => {
+				_vizPanel = null;
+			});
+		} else if (!_vizPanel.visible) {
+			_vizPanel.reveal(_vizPanel.viewColumn, true);
+		}
+		if (message.method === "showGraph" && message.data.file)
+			_vizPanel.title = "Alloy Visualizer: " + path.basename(message.data.file);
+		if (vizPanelReady)
+			_vizPanel.webview.postMessage(message);
+		else
+			vizPanelQueue.push(message);
+	}
 
 	// Separate message handler function
 	function handleWebViewMessage(req: {method: "model" | "stop" | "instanceCreated", data: any}) {

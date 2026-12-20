@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alloy Visualizer</title>
+    <style>
+        body { margin: 0; padding: 0; background: #ffffff; overflow: auto; }
+        canvas { display: block; }
+    </style>
+</head>
+
+<body>
+    <canvas id="graph" width="0" height="0"></canvas>
+
+    <script>
+        // The visualizer of the C++ language server. The server sends the
+        // texts of a graph to be measured ("measureTexts"); the webview
+        // measures them with the font of Java's Artist, Lucida Grande 12, and
+        // sends the bounds back. The server then sends the calls with which
+        // Java's Artist draws the laid-out graph ("showGraph"), and the
+        // webview makes the same calls on a canvas.
+        const vscode = typeof acquireVsCodeApi === "function" ? acquireVsCodeApi() : null;
+        const canvas = document.getElementById("graph");
+
+        function fontOf(bold, size = 12) {
+            return (bold ? "bold " : "") + size + "px \"Lucida Grande\", \"Lucida Sans Unicode\", sans-serif";
+        }
+
+        // Java's Font.getStringBounds without fractional metrics: the width is
+        // the sum of the advances of the characters, each rounded to a whole
+        // number, and the height is the ascent and descent of the font. The
+        // canvas gives the ascent and descent as whole numbers, so they are
+        // measured at 2048 pixels, the units per em of Lucida Grande, where
+        // they are the font's own values, and scaled to 12 pixels.
+        function measure(texts) {
+            const ctx = document.createElement("canvas").getContext("2d");
+            const result = { plain: [], bold: [] };
+            ctx.font = fontOf(false, 2048);
+            const metrics = ctx.measureText("Hg");
+            const ascent = metrics.fontBoundingBoxAscent * 12 / 2048, descent = metrics.fontBoundingBoxDescent * 12 / 2048;
+            result.maxAscent = Math.ceil(ascent);
+            result.maxAscentAndDescent = Math.ceil(ascent) + Math.ceil(descent);
+            for (const bold of [false, true]) {
+                ctx.font = fontOf(bold);
+                for (const text of texts[bold ? "bold" : "plain"]) {
+                    let width = 0;
+                    for (const ch of text)
+                        width += Math.round(ctx.measureText(ch).width);
+                    result[bold ? "bold" : "plain"].push({ text: text, width: width, height: ascent + descent });
+                }
+            }
+            result.id = texts.id;
+            return result;
+        }
+
+        function addPath(ctx, segments) {
+            ctx.beginPath();
+            for (const s of segments) {
+                switch (s[0]) {
+                    case "M": ctx.moveTo(s[1], s[2]); break;
+                    case "L": ctx.lineTo(s[1], s[2]); break;
+                    case "Q": ctx.quadraticCurveTo(s[1], s[2], s[3], s[4]); break;
+                    case "C": ctx.bezierCurveTo(s[1], s[2], s[3], s[4], s[5], s[6]); break;
+                    default: ctx.closePath();
+                }
+            }
+        }
+
+        // Java's arc: the bounding box, and the start and extent in degrees,
+        // counterclockwise from three o'clock.
+        function addArc(ctx, x, y, w, h, start, extent) {
+            ctx.beginPath();
+            const a0 = -start * Math.PI / 180, a1 = -(start + extent) * Math.PI / 180;
+            ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, a0, a1, extent > 0);
+        }
+
+        // Draws the commands of the server on the canvas, on a white
+        // background, as Java's GraphViewer does.
+        function draw(graph) {
+            const ratio = window.devicePixelRatio || 1;
+            const width = Math.ceil(graph.width * graph.scale), height = Math.ceil(graph.height * graph.scale);
+            canvas.width = Math.ceil(width * ratio);
+            canvas.height = Math.ceil(height * ratio);
+            canvas.style.width = width + "px";
+            canvas.style.height = height + "px";
+            const ctx = canvas.getContext("2d");
+            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = ctx.strokeStyle = "#000000";
+            ctx.lineWidth = 1;
+            ctx.font = fontOf(false);
+            for (const c of graph.commands) {
+                switch (c[0]) {
+                    case "scale": ctx.scale(c[1], c[2]); break;
+                    case "translate": ctx.translate(c[1], c[2]); break;
+                    case "color": {
+                        const rgb = parseInt(c[1].substring(1), 16);
+                        const color = "rgba(" + ((rgb >> 16) & 255) + "," + ((rgb >> 8) & 255) + "," + (rgb & 255) + "," + (c[2] / 255) + ")";
+                        ctx.fillStyle = ctx.strokeStyle = color;
+                        break;
+                    }
+                    case "stroke":
+                        ctx.lineWidth = c[1];
+                        ctx.lineCap = ["butt", "round", "square"][c[2]];
+                        ctx.lineJoin = ["miter", "round", "bevel"][c[3]];
+                        ctx.miterLimit = c[4];
+                        ctx.setLineDash(c[5]);
+                        ctx.lineDashOffset = c[6];
+                        break;
+                    case "font": ctx.font = fontOf(c[1]); break;
+                    case "drawLine":
+                        ctx.beginPath();
+                        ctx.moveTo(c[1], c[2]);
+                        ctx.lineTo(c[3], c[4]);
+                        ctx.stroke();
+                        break;
+                    case "drawArc": addArc(ctx, c[1], c[2], c[3], c[4], c[5], c[6]); ctx.stroke(); break;
+                    case "fillArc": addArc(ctx, c[1], c[2], c[3], c[4], c[5], c[6]); ctx.fill(); break;
+                    case "draw": addPath(ctx, c[1]); ctx.stroke(); break;
+                    case "fill": addPath(ctx, c[1]); ctx.fill(); break;
+                    case "drawString": ctx.fillText(c[1], c[2], c[3]); break;
+                }
+            }
+        }
+
+        window.addEventListener("message", event => {
+            const req = event.data;
+            if (req.method === "measureTexts") {
+                const measured = measure(req.data);
+                if (vscode) vscode.postMessage({ method: "measuredTexts", data: measured });
+                window.lastMeasured = measured;
+            } else if (req.method === "showGraph") {
+                draw(req.data);
+            }
+        });
+        if (vscode) vscode.postMessage({ method: "ready" });
+    </script>
+</body>
+
+</html>
