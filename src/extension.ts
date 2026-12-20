@@ -223,13 +223,16 @@ export async function activate(context: vscode.ExtensionContext) {
 			});
 		});
 
-		// The visualizer of the C++ language server: it sends the texts of
-		// a graph to be measured by the webview, and then the drawing of
-		// the graph.
+		// The visualizer of the C++ language server: it sends the texts that
+		// it needs measured by the webview, what the visualizer shows, and
+		// the new drawing of a pane after a mouse event.
 		client.onNotification("alloy/measureTexts", params => {
 			postToVizPanel({ method: "measureTexts", data: params });
 		});
-		client.onNotification("alloy/showGraph", (params: { file: string }) => {
+		client.onNotification("alloy/showViz", params => {
+			postToVizPanel({ method: "showViz", data: params });
+		});
+		client.onNotification("alloy/showGraph", params => {
 			postToVizPanel({ method: "showGraph", data: params });
 		});
 
@@ -311,8 +314,8 @@ export async function activate(context: vscode.ExtensionContext) {
 	let _vizPanel: vscode.WebviewPanel | null = null;
 	let vizPanelReady = false;
 	let vizPanelQueue: any[] = [];
-	// The graph that the panel shows, which the server forgets when the
-	// panel closes.
+	// The visualizer that the panel shows, which the server forgets when
+	// the panel closes.
 	let vizGraphId: number | null = null;
 	function postToVizPanel(message: any) {
 		if (!_vizPanel) {
@@ -325,7 +328,7 @@ export async function activate(context: vscode.ExtensionContext) {
 				{ enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.file(context.extensionPath)] }
 			);
 			_vizPanel.webview.html = vizWebViewContent;
-			_vizPanel.webview.onDidReceiveMessage((req: { method: "ready" | "measuredTexts" | "viewerEvent" | "closeGraph", data: any }) => {
+			_vizPanel.webview.onDidReceiveMessage((req: { method: "ready" | "measuredTexts" | "viewerEvent" | "vizAction" | "closeGraph", data: any }) => {
 				switch (req.method) {
 					case "ready":
 						vizPanelReady = true;
@@ -338,6 +341,9 @@ export async function activate(context: vscode.ExtensionContext) {
 						break;
 					case "viewerEvent":
 						client.sendNotification("ViewerEvent", req.data);
+						break;
+					case "vizAction":
+						client.sendNotification("VizAction", req.data);
 						break;
 					case "closeGraph":
 						client.sendNotification("CloseGraph", req.data);
@@ -353,8 +359,9 @@ export async function activate(context: vscode.ExtensionContext) {
 		} else if (!_vizPanel.visible) {
 			_vizPanel.reveal(_vizPanel.viewColumn, true);
 		}
-		if (message.method === "showGraph") {
+		if (message.method === "showViz" || message.method === "measureTexts")
 			vizGraphId = message.data.id;
+		if (message.method === "showViz") {
 			if (message.data.file)
 				_vizPanel.title = "Alloy Visualizer: " + path.basename(message.data.file);
 		}

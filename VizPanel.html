@@ -6,63 +6,105 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Alloy Visualizer</title>
     <style>
-        body { margin: 0; padding: 0; background: #ffffff; overflow: auto; }
+        html, body { margin: 0; padding: 0; height: 100%; }
+        body { display: flex; flex-direction: column; background: #ffffff; color: #000000;
+               font: 13px "Lucida Grande", "Lucida Sans Unicode", sans-serif; }
         canvas { display: block; }
-        #popup { position: absolute; display: none; background: #f0f0f0; border: 1px solid #a0a0a0;
-                 font: 12px "Lucida Grande", sans-serif; box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3); }
-        #popup div { padding: 3px 18px; cursor: default; }
-        #popup div:hover { background: #3875d7; color: #ffffff; }
+        #toolbar { display: flex; gap: 4px; padding: 4px; background: #eeeeee; border-bottom: 1px solid #c0c0c0;
+                   flex: none; align-items: center; }
+        #toolbar button, #nav button { font: inherit; }
+        #trace { flex: none; width: 100%; height: 50px; background: #eeeeee; border-bottom: 1px solid #c0c0c0; }
+        #panes { display: flex; flex: 1 1 auto; min-height: 0; }
+        .pane { flex: 1 1 0; overflow: auto; background: #ffffff; min-width: 0; }
+        .pane + .pane { border-left: 1px solid #c0c0c0; }
+        .pane pre { margin: 4px; white-space: pre-wrap; }
+        #nav { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px; background: #eeeeee; flex: none;
+               border-top: 1px solid #c0c0c0; }
+        #nav:empty { display: none; }
+        #nav .type { display: flex; gap: 2px; align-items: center; }
+        #nav select { min-width: 140px; font: inherit; }
+        .menu { position: absolute; display: none; background: #f0f0f0; border: 1px solid #a0a0a0; z-index: 10;
+                font: 12px "Lucida Grande", sans-serif; box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3); }
+        .menu div { padding: 3px 18px; cursor: default; white-space: nowrap; }
+        .menu div:hover { background: #3875d7; color: #ffffff; }
     </style>
 </head>
 
 <body>
-    <canvas id="graph" width="0" height="0"></canvas>
-    <div id="popup">
+    <div id="toolbar">
+        <button id="navLeft" title="Show the previous state">&#x2190;</button>
+        <button id="navRight" title="Show the next state">&#x2192;</button>
+        <button id="projection">Projection: none</button>
+    </div>
+    <canvas id="trace" height="50"></canvas>
+    <div id="panes"></div>
+    <div id="nav"></div>
+    <div id="popup" class="menu">
         <div data-kind="zoomIn">Zoom In</div>
         <div data-kind="zoomOut">Zoom Out</div>
         <div data-kind="zoomToFit">Zoom to Fit</div>
     </div>
+    <div id="projectionMenu" class="menu"></div>
 
     <script>
-        // The visualizer of the C++ language server. The server sends the
-        // texts of a graph to be measured ("measureTexts"); the webview
-        // measures them with the font of Java's Artist, Lucida Grande 12, and
-        // sends the bounds back. The server then sends the calls with which
-        // Java's Artist draws the laid-out graph ("showGraph"), and the
-        // webview makes the same calls on a canvas. The mouse events and the
-        // Zoom actions of the popup menu go to the server, which keeps the
-        // state of Java's GraphViewer and sends a new drawing when Java
-        // repaints.
+        // The visualizer of the C++ language server, which keeps the state of
+        // Java's VizGUI. The server sends the texts it needs measured
+        // ("measureTexts"); the webview measures them with the font of Java's
+        // Artist, Lucida Grande 12, and the digits of the trace overview with
+        // the font of a Swing panel, Lucida Grande 13, and sends the bounds
+        // back. The server then sends what VizGUI shows ("showViz"): the
+        // toolbar, the trace overview, the graph of each state pane as the
+        // calls with which Java's Artist draws it, and the atom choices of
+        // the projected types. The user's actions and the mouse events of the
+        // panes go to the server; after a mouse event the server sends the new
+        // drawing of the pane ("showGraph") when Java repaints it.
         const vscode = typeof acquireVsCodeApi === "function" ? acquireVsCodeApi() : null;
-        const canvas = document.getElementById("graph");
+        const panesDiv = document.getElementById("panes");
+        const traceCanvas = document.getElementById("trace");
+        const popup = document.getElementById("popup");
+        const projectionMenu = document.getElementById("projectionMenu");
 
         function fontOf(bold, size = 12) {
             return (bold ? "bold " : "") + size + "px \"Lucida Grande\", \"Lucida Sans Unicode\", sans-serif";
         }
 
+        // The ascent and descent of the font at a size. The canvas gives them
+        // as whole numbers, so they are measured at 2048 pixels, the units per
+        // em of Lucida Grande, where they are the font's own values, and
+        // scaled to the size.
+        function fontMetrics(ctx, size) {
+            ctx.font = fontOf(false, 2048);
+            const metrics = ctx.measureText("Hg");
+            return { ascent: metrics.fontBoundingBoxAscent * size / 2048, descent: metrics.fontBoundingBoxDescent * size / 2048 };
+        }
+
         // Java's Font.getStringBounds without fractional metrics: the width is
         // the sum of the advances of the characters, each rounded to a whole
         // number, and the height is the ascent and descent of the font. The
-        // canvas gives the ascent and descent as whole numbers, so they are
-        // measured at 2048 pixels, the units per em of Lucida Grande, where
-        // they are the font's own values, and scaled to 12 pixels.
+        // trace overview uses FontMetrics.getAscent, which is
+        // (int) (0.95 + ascent), and FontMetrics.stringWidth, the sum of the
+        // rounded advances of the digits.
         function measure(texts) {
             const ctx = document.createElement("canvas").getContext("2d");
             const result = { plain: [], bold: [] };
-            ctx.font = fontOf(false, 2048);
-            const metrics = ctx.measureText("Hg");
-            const ascent = metrics.fontBoundingBoxAscent * 12 / 2048, descent = metrics.fontBoundingBoxDescent * 12 / 2048;
-            result.maxAscent = Math.ceil(ascent);
-            result.maxAscentAndDescent = Math.ceil(ascent) + Math.ceil(descent);
+            const m12 = fontMetrics(ctx, 12);
+            result.maxAscent = Math.ceil(m12.ascent);
+            result.maxAscentAndDescent = Math.ceil(m12.ascent) + Math.ceil(m12.descent);
             for (const bold of [false, true]) {
                 ctx.font = fontOf(bold);
                 for (const text of texts[bold ? "bold" : "plain"]) {
                     let width = 0;
                     for (const ch of text)
                         width += Math.round(ctx.measureText(ch).width);
-                    result[bold ? "bold" : "plain"].push({ text: text, width: width, height: ascent + descent });
+                    result[bold ? "bold" : "plain"].push({ text: text, width: width, height: m12.ascent + m12.descent });
                 }
             }
+            const m13 = fontMetrics(ctx, 13);
+            ctx.font = fontOf(false, 13);
+            const digitWidths = [];
+            for (let d = 0; d < 10; d++)
+                digitWidths.push(Math.round(ctx.measureText(String(d)).width));
+            result.traceFont = { ascent: Math.floor(0.95 + m13.ascent), digitWidths: digitWidths };
             result.id = texts.id;
             return result;
         }
@@ -88,23 +130,13 @@
             ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, a0, a1, extent > 0);
         }
 
-        // Draws the commands of the server on the canvas, on a white
-        // background, as Java's GraphViewer does.
-        function draw(graph) {
-            const ratio = window.devicePixelRatio || 1;
-            const width = graph.width, height = graph.height;
-            canvas.width = Math.ceil(width * ratio);
-            canvas.height = Math.ceil(height * ratio);
-            canvas.style.width = width + "px";
-            canvas.style.height = height + "px";
-            const ctx = canvas.getContext("2d");
-            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, width, height);
+        // Makes the calls of the commands on the context, with the font size
+        // of the drawing.
+        function run(ctx, commands, fontSize) {
             ctx.fillStyle = ctx.strokeStyle = "#000000";
             ctx.lineWidth = 1;
-            ctx.font = fontOf(false);
-            for (const c of graph.commands) {
+            ctx.font = fontOf(false, fontSize);
+            for (const c of commands) {
                 switch (c[0]) {
                     case "scale": ctx.scale(c[1], c[2]); break;
                     case "translate": ctx.translate(c[1], c[2]); break;
@@ -122,7 +154,7 @@
                         ctx.setLineDash(c[5]);
                         ctx.lineDashOffset = c[6];
                         break;
-                    case "font": ctx.font = fontOf(c[1]); break;
+                    case "font": ctx.font = fontOf(c[1], fontSize); break;
                     case "drawLine":
                         ctx.beginPath();
                         ctx.moveTo(c[1], c[2]);
@@ -138,109 +170,277 @@
             }
         }
 
+        // Sizes the canvas for the device pixels and returns its context.
+        function sized(canvas, width, height) {
+            const ratio = window.devicePixelRatio || 1;
+            canvas.width = Math.ceil(width * ratio);
+            canvas.height = Math.ceil(height * ratio);
+            canvas.style.height = height + "px";
+            const ctx = canvas.getContext("2d");
+            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+            return ctx;
+        }
+
+        // What the server last sent, and the panes that show its graphs.
+        let currentId = null;
+        let view = null;
+        let panes = [];
+
+        function sendAction(action) {
+            if (currentId === null || !vscode)
+                return;
+            action.id = currentId;
+            vscode.postMessage({ method: "vizAction", data: action });
+        }
+
+        // Draws the graph of a pane on a white background, as Java's
+        // GraphViewer does, or the error that Java shows instead.
+        function drawPane(index, graph) {
+            const pane = panes[index];
+            if (!pane)
+                return;
+            if (graph.error !== undefined) {
+                pane.canvas.style.display = "none";
+                pane.error.style.display = "block";
+                pane.error.textContent = graph.error;
+                return;
+            }
+            pane.error.style.display = "none";
+            pane.canvas.style.display = "block";
+            const ctx = sized(pane.canvas, graph.width, graph.height);
+            pane.canvas.style.width = graph.width + "px";
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, graph.width, graph.height);
+            run(ctx, graph.commands, 12);
+        }
+
+        // The trace overview: the server paints it at a width of 0, and
+        // VizGUI centers it with this.getWidth() / 2.
+        function traceShift() {
+            return Math.floor(traceCanvas.clientWidth / 2);
+        }
+        function drawTrace() {
+            if (!view || !view.trace) {
+                traceCanvas.style.display = "none";
+                return;
+            }
+            traceCanvas.style.display = "block";
+            const width = traceCanvas.clientWidth;
+            const ctx = sized(traceCanvas, width, view.trace.height);
+            ctx.fillStyle = "#eeeeee";
+            ctx.fillRect(0, 0, width, view.trace.height);
+            ctx.translate(traceShift(), 0);
+            run(ctx, view.trace.commands, 13);
+        }
+        traceCanvas.addEventListener("click", ev => {
+            if (ev.button !== 0)
+                return;
+            const r = traceCanvas.getBoundingClientRect();
+            sendAction({ action: "traceClick", x: Math.floor(ev.clientX - r.left) - traceShift(), y: Math.floor(ev.clientY - r.top) });
+        });
+        window.addEventListener("resize", drawTrace);
+
+        function makePanes(count) {
+            if (panes.length === count)
+                return;
+            panesDiv.textContent = "";
+            panes = [];
+            for (let i = 0; i < count; i++) {
+                const div = document.createElement("div");
+                div.className = "pane";
+                const canvas = document.createElement("canvas");
+                canvas.width = canvas.height = 0;
+                const error = document.createElement("pre");
+                error.style.display = "none";
+                div.appendChild(canvas);
+                div.appendChild(error);
+                panesDiv.appendChild(div);
+                const pane = { index: i, div: div, canvas: canvas, error: error };
+                listen(pane);
+                panes.push(pane);
+            }
+        }
+
+        // The atom choices of VizGraphPanel: "<<", the atoms, and ">>".
+        function makeTypePanels(typePanels) {
+            const nav = document.getElementById("nav");
+            nav.textContent = "";
+            for (const tp of typePanels) {
+                const div = document.createElement("div");
+                div.className = "type";
+                const left = document.createElement("button"), right = document.createElement("button");
+                left.textContent = "<<";
+                right.textContent = ">>";
+                left.disabled = !tp.left;
+                right.disabled = !tp.right;
+                left.addEventListener("click", () => sendAction({ action: "atomLeft", type: tp.type }));
+                right.addEventListener("click", () => sendAction({ action: "atomRight", type: tp.type }));
+                const select = document.createElement("select");
+                tp.items.forEach((item, i) => {
+                    const option = document.createElement("option");
+                    option.textContent = item;
+                    option.selected = i === tp.selected;
+                    select.appendChild(option);
+                });
+                select.addEventListener("change", () => sendAction({ action: "selectAtom", type: tp.type, index: select.selectedIndex }));
+                div.append(left, select, right);
+                nav.appendChild(div);
+            }
+        }
+
+        function show(v) {
+            if (currentId !== null && currentId !== v.id && vscode)
+                vscode.postMessage({ method: "closeGraph", data: { id: currentId } });
+            currentId = v.id;
+            view = v;
+            const navLeft = document.getElementById("navLeft"), navRight = document.getElementById("navRight");
+            navLeft.style.display = navRight.style.display = v.isTrace ? "" : "none";
+            navLeft.textContent = v.navLeft.text;
+            navLeft.disabled = !v.navLeft.enabled;
+            document.getElementById("projection").textContent = v.projection.text;
+            makePanes(v.panes.length);
+            v.panes.forEach((graph, i) => drawPane(i, graph));
+            makeTypePanels(v.typePanels);
+            drawTrace();
+        }
+
+        document.getElementById("navLeft").addEventListener("click", () => sendAction({ action: "navLeft" }));
+        document.getElementById("navRight").addEventListener("click", () => sendAction({ action: "navRight" }));
+
+        // The projection menu, which Java fills when the button is pressed:
+        // an item for each type that can be projected, checked when it is
+        // projected.
+        document.getElementById("projection").addEventListener("click", ev => {
+            if (!view)
+                return;
+            projectionMenu.textContent = "";
+            view.projection.items.forEach((item, i) => {
+                const div = document.createElement("div");
+                div.textContent = (item.on ? "☑ " : "☐ ") + item.name;
+                div.addEventListener("click", () => {
+                    hideMenus();
+                    sendAction({ action: "projection", index: i });
+                });
+                projectionMenu.appendChild(div);
+            });
+            const r = ev.target.getBoundingClientRect();
+            projectionMenu.style.left = (r.left + window.scrollX) + "px";
+            projectionMenu.style.top = (r.bottom + window.scrollY) + "px";
+            projectionMenu.style.display = "block";
+        });
+
         window.addEventListener("message", event => {
             const req = event.data;
             if (req.method === "measureTexts") {
                 const measured = measure(req.data);
                 if (vscode) vscode.postMessage({ method: "measuredTexts", data: measured });
                 window.lastMeasured = measured;
+            } else if (req.method === "showViz") {
+                show(req.data);
             } else if (req.method === "showGraph") {
-                if (currentId !== null && currentId !== req.data.id && vscode)
-                    vscode.postMessage({ method: "closeGraph", data: { id: currentId } });
-                currentId = req.data.id;
-                draw(req.data);
+                if (req.data.id === currentId)
+                    drawPane(req.data.pane, req.data);
             }
         });
 
-        // The graph that the canvas shows, and the mouse events for it. Moves
-        // and drags are sent at most once per frame.
-        let currentId = null;
-        let leftButtonDown = false;
+        // The mouse events of the panes. Moves and drags are sent at most once
+        // per frame. The pane in which the left button went down gets the
+        // drags and the release, also outside its canvas.
+        let pressedPane = null;
+        let popupPane = null;
         let pendingMove = null;
-        const popup = document.getElementById("popup");
 
-        function sendEvent(kind, x, y) {
+        function sendEvent(pane, kind, x, y) {
             if (currentId === null || !vscode)
                 return;
             vscode.postMessage({ method: "viewerEvent", data: {
-                id: currentId, kind: kind, x: Math.floor(x), y: Math.floor(y),
-                viewportWidth: window.innerWidth, viewportHeight: window.innerHeight } });
+                id: currentId, pane: pane.index, kind: kind, x: Math.floor(x), y: Math.floor(y),
+                viewportWidth: pane.div.clientWidth, viewportHeight: pane.div.clientHeight } });
         }
 
-        function canvasPoint(ev) {
-            const r = canvas.getBoundingClientRect();
+        function canvasPoint(pane, ev) {
+            const r = pane.canvas.getBoundingClientRect();
             return [ev.clientX - r.left, ev.clientY - r.top];
-        }
-
-        function sendMove(kind, ev) {
-            const first = pendingMove === null;
-            pendingMove = [kind].concat(canvasPoint(ev));
-            if (first)
-                requestAnimationFrame(() => {
-                    sendEvent(pendingMove[0], pendingMove[1], pendingMove[2]);
-                    pendingMove = null;
-                });
         }
 
         function flushMove() {
             if (pendingMove !== null) {
-                sendEvent(pendingMove[0], pendingMove[1], pendingMove[2]);
+                const [pane, kind, x, y] = pendingMove;
                 pendingMove = null;
+                sendEvent(pane, kind, x, y);
             }
         }
 
-        canvas.addEventListener("mousemove", ev => {
-            if (popup.style.display === "block")
-                return;
-            sendMove(leftButtonDown ? "drag" : "move", ev);
-        });
+        function sendMove(pane, kind, ev) {
+            const first = pendingMove === null;
+            pendingMove = [pane, kind].concat(canvasPoint(pane, ev));
+            if (first)
+                requestAnimationFrame(flushMove);
+        }
+
+        function listen(pane) {
+            const canvas = pane.canvas;
+            canvas.addEventListener("mousemove", ev => {
+                if (popup.style.display === "block")
+                    return;
+                if (pressedPane === null)
+                    sendMove(pane, "move", ev);
+                else if (pressedPane === pane)
+                    sendMove(pane, "drag", ev);
+            });
+            canvas.addEventListener("mousedown", ev => {
+                hideMenus();
+                flushMove();
+                const [x, y] = canvasPoint(pane, ev);
+                if (ev.button === 2 || (ev.button === 0 && ev.ctrlKey)) {
+                    popupPane = pane;
+                    sendEvent(pane, "popup", x, y);
+                    popup.style.left = ev.pageX + "px";
+                    popup.style.top = ev.pageY + "px";
+                    popup.style.display = "block";
+                } else if (ev.button === 0) {
+                    pressedPane = pane;
+                    sendEvent(pane, "press", x, y);
+                }
+                ev.preventDefault();
+            });
+            canvas.addEventListener("mouseleave", () => {
+                if (pressedPane === null && popup.style.display !== "block") {
+                    flushMove();
+                    sendEvent(pane, "exit", 0, 0);
+                }
+            });
+            canvas.addEventListener("contextmenu", ev => ev.preventDefault());
+        }
+
         window.addEventListener("mousemove", ev => {
-            if (leftButtonDown && ev.target !== canvas)
-                sendMove("drag", ev);
-        });
-        canvas.addEventListener("mousedown", ev => {
-            if (ev.button === 0 && popup.contains(ev.target))
-                return;
-            hidePopup();
-            flushMove();
-            const [x, y] = canvasPoint(ev);
-            if (ev.button === 2 || (ev.button === 0 && ev.ctrlKey)) {
-                sendEvent("popup", x, y);
-                popup.style.left = (ev.pageX) + "px";
-                popup.style.top = (ev.pageY) + "px";
-                popup.style.display = "block";
-            } else if (ev.button === 0) {
-                leftButtonDown = true;
-                sendEvent("press", x, y);
-            }
-            ev.preventDefault();
+            if (pressedPane !== null && ev.target !== pressedPane.canvas)
+                sendMove(pressedPane, "drag", ev);
         });
         window.addEventListener("mouseup", ev => {
-            if (ev.button !== 0 || !leftButtonDown)
+            if (ev.button !== 0 || pressedPane === null)
                 return;
-            leftButtonDown = false;
+            const pane = pressedPane;
+            pressedPane = null;
             flushMove();
-            const [x, y] = canvasPoint(ev);
-            sendEvent("release", x, y);
+            const [x, y] = canvasPoint(pane, ev);
+            sendEvent(pane, "release", x, y);
         });
-        canvas.addEventListener("mouseleave", () => {
-            if (!leftButtonDown && popup.style.display !== "block") {
-                flushMove();
-                sendEvent("exit", 0, 0);
-            }
-        });
-        canvas.addEventListener("contextmenu", ev => ev.preventDefault());
-        function hidePopup() {
+
+        function hideMenus() {
             popup.style.display = "none";
+            projectionMenu.style.display = "none";
         }
         for (const item of popup.children)
             item.addEventListener("click", () => {
-                hidePopup();
-                sendEvent(item.dataset.kind, 0, 0);
+                hideMenus();
+                if (popupPane !== null)
+                    sendEvent(popupPane, item.dataset.kind, 0, 0);
             });
         window.addEventListener("mousedown", ev => {
-            if (!popup.contains(ev.target) && ev.target !== canvas)
-                hidePopup();
+            if (!popup.contains(ev.target) && !projectionMenu.contains(ev.target) && ev.target.tagName !== "CANVAS"
+                && ev.target.id !== "projection")
+                hideMenus();
         });
         if (vscode) vscode.postMessage({ method: "ready" });
     </script>
