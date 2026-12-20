@@ -27,11 +27,42 @@
                 font: 12px "Lucida Grande", sans-serif; box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3); }
         .menu div { padding: 3px 18px; cursor: default; white-space: nowrap; }
         .menu div:hover { background: #3875d7; color: #ffffff; }
+        #menubar { display: flex; flex: none; background: #f6f6f6; border-bottom: 1px solid #c0c0c0;
+                   font: 12px "Lucida Grande", sans-serif; }
+        #menubar span { padding: 3px 10px; cursor: default; }
+        #menubar span:hover { background: #3875d7; color: #ffffff; }
+        #main { display: flex; flex: 1 1 auto; min-height: 0; }
+        #right { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+        #themePanel { display: none; flex-direction: column; flex: none; width: 400px; min-width: 200px;
+                      resize: horizontal; overflow: hidden; border-right: 1px solid #c0c0c0; background: #ffffff;
+                      font: 12px "Lucida Grande", sans-serif; }
+        #themeTree { flex: 1 1 50%; overflow: auto; border-bottom: 1px solid #c0c0c0; padding: 2px 0; }
+        #themeTree div { white-space: nowrap; padding: 1px 4px; cursor: default; }
+        #themeTree div.selected { background: #3875d7; color: #ffffff; }
+        #themeTree div.selected font { color: #ffffff !important; }
+        #themeOptions { flex: 1 1 50%; overflow: auto; padding: 4px; }
+        #themeOptions .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+        #themeOptions .label { white-space: nowrap; }
+        #themeOptions select, #themeOptions input { font: inherit; }
+        #themeOptions input[type=number] { width: 60px; }
+        #themeOptions .combo { display: flex; align-items: center; gap: 3px; }
+        #themeOptions .icon { width: 14px; height: 14px; border: 1px solid #808080; }
+        #themeOptions .check { cursor: default; white-space: nowrap; user-select: none; }
+        #themeOptions .check.inherited { color: #808080; }
+        #themeOptions .check.disabled { color: #b0b0b0; }
     </style>
 </head>
 
 <body>
+    <div id="menubar"><span id="themeMenuButton">Theme</span></div>
+    <div id="main">
+    <div id="themePanel"><div id="themeTree"></div><div id="themeOptions"></div></div>
+    <div id="right">
     <div id="toolbar">
+        <button id="closeTheme" title="Close the theme customization panel">Close</button>
+        <button id="applyTheme" title="Apply the changes to the current theme">Apply</button>
+        <button id="openTheme" title="Open the theme customization panel">Theme</button>
+        <button id="magicLayout" title="Automatic theme customization (will reset current theme)">Magic Layout</button>
         <button id="navLeft" title="Show the previous state">&#x2190;</button>
         <button id="navRight" title="Show the next state">&#x2192;</button>
         <button id="projection">Projection: none</button>
@@ -39,12 +70,20 @@
     <canvas id="trace" height="50"></canvas>
     <div id="panes"></div>
     <div id="nav"></div>
+    </div>
+    </div>
     <div id="popup" class="menu">
         <div data-kind="zoomIn">Zoom In</div>
         <div data-kind="zoomOut">Zoom Out</div>
         <div data-kind="zoomToFit">Zoom to Fit</div>
     </div>
     <div id="projectionMenu" class="menu"></div>
+    <div id="themeMenu" class="menu">
+        <div data-item="load">Load Theme...</div>
+        <div data-item="save">Save Theme</div>
+        <div data-item="saveAs">Save Theme As...</div>
+        <div data-item="reset">Reset Theme</div>
+    </div>
 
     <script>
         // The visualizer of the C++ language server, which keeps the state of
@@ -57,12 +96,17 @@
         // calls with which Java's Artist draws it, and the atom choices of
         // the projected types. The user's actions and the mouse events of the
         // panes go to the server; after a mouse event the server sends the new
-        // drawing of the pane ("showGraph") when Java repaints it.
+        // drawing of the pane ("showGraph") when Java repaints it. The theme
+        // panel shows the tree and the options of Java's
+        // VizCustomizationPanel as the server describes them; the items of the
+        // Theme menu and the Magic Layout button go to the extension, which
+        // asks Java's questions and chooses the files.
         const vscode = typeof acquireVsCodeApi === "function" ? acquireVsCodeApi() : null;
         const panesDiv = document.getElementById("panes");
         const traceCanvas = document.getElementById("trace");
         const popup = document.getElementById("popup");
         const projectionMenu = document.getElementById("projectionMenu");
+        const themeMenu = document.getElementById("themeMenu");
 
         function fontOf(bold, size = 12) {
             return (bold ? "bold " : "") + size + "px \"Lucida Grande\", \"Lucida Sans Unicode\", sans-serif";
@@ -301,8 +345,201 @@
             makePanes(v.panes.length);
             v.panes.forEach((graph, i) => drawPane(i, graph));
             makeTypePanels(v.typePanels);
+            const open = v.settingsOpen === 1;
+            document.getElementById("closeTheme").style.display = open ? "" : "none";
+            document.getElementById("applyTheme").style.display = open ? "" : "none";
+            document.getElementById("openTheme").style.display = v.settingsOpen === 0 ? "" : "none";
+            makeThemePanel(open ? v.themePanel : null);
             drawTrace();
         }
+
+        // The text of a Swing label: text that starts with <html> is HTML, of
+        // which the theme panel uses <b> and <font color>; other text is
+        // shown as it is.
+        function labelNodes(text) {
+            if (!text.startsWith("<html>"))
+                return [document.createTextNode(text)];
+            const doc = new DOMParser().parseFromString(text, "text/html");
+            function copy(node) {
+                if (node.nodeType === Node.TEXT_NODE)
+                    return [document.createTextNode(node.textContent)];
+                const children = [];
+                for (const child of node.childNodes)
+                    children.push(...copy(child));
+                const tag = node.nodeName.toLowerCase();
+                if (tag === "b" || tag === "font") {
+                    const e = document.createElement(tag === "b" ? "b" : "span");
+                    const color = node.getAttribute && node.getAttribute("color");
+                    if (tag === "font" && color && /^#[0-9a-fA-F]{6}$/.test(color))
+                        e.style.color = color;
+                    e.append(...children);
+                    return [e];
+                }
+                return children;
+            }
+            return copy(doc.body);
+        }
+
+        // The icon of the selected item of a combo box: the color in the
+        // palette, the line of a style, or the name of a shape.
+        function comboIcon(c) {
+            if (c.icon.startsWith("color ")) {
+                const icon = document.createElement("span");
+                icon.className = "icon";
+                icon.style.background = c.iconColor;
+                icon.title = c.icon.substring(6);
+                return icon;
+            }
+            if (c.icon.startsWith("style ")) {
+                const canvas = document.createElement("canvas");
+                canvas.width = 24;
+                canvas.height = 14;
+                const ctx = canvas.getContext("2d");
+                const style = c.icon.substring(6);
+                ctx.lineWidth = style === "bold" ? 3 : 1;
+                ctx.setLineDash(style === "dashed" ? [5, 3] : style === "dotted" ? [1, 3] : []);
+                ctx.beginPath();
+                ctx.moveTo(1, 7);
+                ctx.lineTo(23, 7);
+                ctx.stroke();
+                return canvas;
+            }
+            return null;
+        }
+
+        function themeControl(c, row, index) {
+            const at = { row: row, index: index };
+            switch (c.kind) {
+                case "label": {
+                    const span = document.createElement("span");
+                    span.className = "label";
+                    span.append(...labelNodes(c.text));
+                    return span;
+                }
+                case "text": {
+                    // Java stores the text on Enter and when the field loses
+                    // the focus.
+                    const input = document.createElement("input");
+                    input.type = "text";
+                    input.value = c.text;
+                    input.disabled = !c.enabled;
+                    let sent = c.text;
+                    const store = () => {
+                        if (input.value !== sent) {
+                            sent = input.value;
+                            sendAction(Object.assign({ action: "themeText", text: input.value }, at));
+                        }
+                    };
+                    input.addEventListener("keydown", ev => { if (ev.key === "Enter") store(); });
+                    input.addEventListener("blur", store);
+                    return input;
+                }
+                case "combo": {
+                    const div = document.createElement("span");
+                    div.className = "combo";
+                    const icon = comboIcon(c);
+                    if (icon) div.appendChild(icon);
+                    const select = document.createElement("select");
+                    select.disabled = !c.enabled;
+                    c.items.forEach((item, i) => {
+                        const option = document.createElement("option");
+                        option.textContent = item;
+                        select.appendChild(option);
+                    });
+                    // Java's null item, "Inherit", is the first item; the
+                    // server gives -1 when it is selected.
+                    select.selectedIndex = c.selected < 0 ? (c.items[0] === "Inherit" ? 0 : -1) : c.selected;
+                    select.addEventListener("change", () => sendAction(Object.assign({ action: "themeSelect", item: select.selectedIndex }, at)));
+                    div.appendChild(select);
+                    return div;
+                }
+                case "checkbox": {
+                    // OurCheckbox: ON and OFF, ALL_ON and ALL_OFF when the
+                    // element has its own value, INH_ON and INH_OFF when it
+                    // inherits it.
+                    const span = document.createElement("span");
+                    span.className = "check" + (c.state.startsWith("INH") ? " inherited" : "") + (c.enabled ? "" : " disabled");
+                    span.textContent = (c.state.endsWith("_ON") || c.state === "ON" ? "☑" : "☐") + (c.text ? " " + c.text : "");
+                    span.title = c.state;
+                    if (c.enabled)
+                        span.addEventListener("click", () => sendAction(Object.assign({ action: "themeClick" }, at)));
+                    return span;
+                }
+                case "spinner": {
+                    const input = document.createElement("input");
+                    input.type = "number";
+                    input.min = 0;
+                    input.max = 999;
+                    input.value = c.value;
+                    input.disabled = !c.enabled;
+                    input.addEventListener("change", () => {
+                        const value = Math.max(0, Math.min(999, parseInt(input.value, 10) || 0));
+                        sendAction(Object.assign({ action: "themeValue", value: value }, at));
+                    });
+                    return input;
+                }
+            }
+            return document.createElement("span");
+        }
+
+        // The theme panel: the tree, with the rows indented by their depth,
+        // and the options of the selected row.
+        function makeThemePanel(panel) {
+            const div = document.getElementById("themePanel");
+            if (!panel) {
+                div.style.display = "none";
+                return;
+            }
+            div.style.display = "flex";
+            const tree = document.getElementById("themeTree");
+            const scroll = tree.scrollTop;
+            tree.textContent = "";
+            panel.rows.forEach((row, i) => {
+                const r = document.createElement("div");
+                r.style.paddingLeft = (4 + 16 * (row.depth - 2)) + "px";
+                r.append(...labelNodes(row.text));
+                if (i === panel.selected)
+                    r.className = "selected";
+                r.addEventListener("click", () => {
+                    if (i !== panel.selected)
+                        sendAction({ action: "themeRow", row: i });
+                });
+                tree.appendChild(r);
+            });
+            tree.scrollTop = scroll;
+            const options = document.getElementById("themeOptions");
+            options.textContent = "";
+            panel.options.forEach((controls, row) => {
+                const r = document.createElement("div");
+                r.className = "row";
+                controls.forEach((c, index) => r.appendChild(themeControl(c, row, index)));
+                options.appendChild(r);
+            });
+        }
+
+        // The Theme menu and the Magic Layout button: the extension asks
+        // Java's questions and chooses the files, and then sends the action.
+        function themeMenuItem(item) {
+            if (currentId === null || !vscode || !view)
+                return;
+            vscode.postMessage({ method: "themeMenu", data: { id: currentId, item: item, themeFile: view.themeFile,
+                                                              changedStates: view.themeChangedStates } });
+        }
+        document.getElementById("themeMenuButton").addEventListener("click", ev => {
+            const r = ev.target.getBoundingClientRect();
+            themeMenu.style.left = (r.left + window.scrollX) + "px";
+            themeMenu.style.top = (r.bottom + window.scrollY) + "px";
+            themeMenu.style.display = "block";
+        });
+        for (const item of themeMenu.children)
+            item.addEventListener("click", () => {
+                hideMenus();
+                themeMenuItem(item.dataset.item);
+            });
+        document.getElementById("openTheme").addEventListener("click", () => sendAction({ action: "openTheme" }));
+        document.getElementById("closeTheme").addEventListener("click", () => sendAction({ action: "closeTheme" }));
+        document.getElementById("applyTheme").addEventListener("click", () => sendAction({ action: "applyTheme" }));
+        document.getElementById("magicLayout").addEventListener("click", () => themeMenuItem("magic"));
 
         document.getElementById("navLeft").addEventListener("click", () => sendAction({ action: "navLeft" }));
         document.getElementById("navRight").addEventListener("click", () => sendAction({ action: "navRight" }));
@@ -430,6 +667,7 @@
         function hideMenus() {
             popup.style.display = "none";
             projectionMenu.style.display = "none";
+            themeMenu.style.display = "none";
         }
         for (const item of popup.children)
             item.addEventListener("click", () => {
@@ -438,8 +676,8 @@
                     sendEvent(popupPane, item.dataset.kind, 0, 0);
             });
         window.addEventListener("mousedown", ev => {
-            if (!popup.contains(ev.target) && !projectionMenu.contains(ev.target) && ev.target.tagName !== "CANVAS"
-                && ev.target.id !== "projection")
+            if (!popup.contains(ev.target) && !projectionMenu.contains(ev.target) && !themeMenu.contains(ev.target)
+                && ev.target.tagName !== "CANVAS" && ev.target.id !== "projection" && ev.target.id !== "themeMenuButton")
                 hideMenus();
         });
         if (vscode) vscode.postMessage({ method: "ready" });

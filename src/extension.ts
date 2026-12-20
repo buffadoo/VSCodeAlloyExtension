@@ -317,6 +317,68 @@ export async function activate(context: vscode.ExtensionContext) {
 	// The visualizer that the panel shows, which the server forgets when
 	// the panel closes.
 	let vizGraphId: number | null = null;
+
+	// The Theme menu and the Magic Layout button of Java's VizGUI: the
+	// questions that Java asks with OurDialog, and its file choosers. The
+	// save dialog asks itself whether to replace a file that exists, which
+	// Java asks with OurDialog.askOverwrite.
+	const themeFilters = { ".thm theme files": ["thm"] };
+	async function yesno(message: string, yes: string, no: string): Promise<boolean> {
+		return await vscode.window.showWarningMessage(message, { modal: true }, yes, no) === yes;
+	}
+	// VizGUI.saveThemeFile: an empty file name asks the user for a file.
+	async function saveThemeFile(id: number, file: string): Promise<string | undefined> {
+		if (file.length === 0) {
+			const uri = await vscode.window.showSaveDialog({ filters: themeFilters });
+			if (!uri)
+				return undefined;
+			file = uri.fsPath;
+		}
+		client.sendNotification("VizAction", { id: id, action: "saveTheme", file: file });
+		return file;
+	}
+	async function themeMenu(data: { id: number, item: string, themeFile: string, changedStates: number }) {
+		const id = data.id;
+		let themeFile = data.themeFile;
+		switch (data.item) {
+			case "load": {
+				// VizGUI.doLoadTheme asks once for each state whose theme
+				// changed since it was last saved.
+				for (let i = 0; i < data.changedStates; i++) {
+					const answer = await vscode.window.showWarningMessage(
+						"The current theme has not been saved. Do you want to\ncancel the operation, close the file without saving, or save it and close?",
+						{ modal: true },
+						"Save", "Don't Save");
+					if (answer === undefined)
+						return;
+					if (answer === "Save") {
+						const saved = await saveThemeFile(id, themeFile);
+						if (saved === undefined)
+							return;
+						themeFile = saved;
+					}
+				}
+				const uris = await vscode.window.showOpenDialog({ filters: themeFilters, canSelectMany: false });
+				if (uris && uris.length > 0)
+					client.sendNotification("VizAction", { id: id, action: "loadTheme", file: uris[0].fsPath });
+				break;
+			}
+			case "save":
+				await saveThemeFile(id, themeFile);
+				break;
+			case "saveAs":
+				await saveThemeFile(id, "");
+				break;
+			case "reset":
+				if (await yesno("Are you sure you wish to clear all your customizations?", "Yes, clear them", "No, keep them"))
+					client.sendNotification("VizAction", { id: id, action: "resetTheme" });
+				break;
+			case "magic":
+				if (await yesno("This will clear your original customizations. Are you sure?", "Yes, clear them", "No, keep them"))
+					client.sendNotification("VizAction", { id: id, action: "magicLayout" });
+				break;
+		}
+	}
 	function postToVizPanel(message: any) {
 		if (!_vizPanel) {
 			vizPanelReady = false;
@@ -328,7 +390,7 @@ export async function activate(context: vscode.ExtensionContext) {
 				{ enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.file(context.extensionPath)] }
 			);
 			_vizPanel.webview.html = vizWebViewContent;
-			_vizPanel.webview.onDidReceiveMessage((req: { method: "ready" | "measuredTexts" | "viewerEvent" | "vizAction" | "closeGraph", data: any }) => {
+			_vizPanel.webview.onDidReceiveMessage((req: { method: "ready" | "measuredTexts" | "viewerEvent" | "vizAction" | "themeMenu" | "closeGraph", data: any }) => {
 				switch (req.method) {
 					case "ready":
 						vizPanelReady = true;
@@ -344,6 +406,9 @@ export async function activate(context: vscode.ExtensionContext) {
 						break;
 					case "vizAction":
 						client.sendNotification("VizAction", req.data);
+						break;
+					case "themeMenu":
+						themeMenu(req.data);
 						break;
 					case "closeGraph":
 						client.sendNotification("CloseGraph", req.data);
