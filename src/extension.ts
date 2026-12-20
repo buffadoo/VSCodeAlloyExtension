@@ -26,6 +26,7 @@ import { TextDocument, Uri } from 'vscode';
 import { log } from 'util';
 import * as path from 'path';
 import * as os from 'os';
+import { ParseTreeNode, ParseTreeProvider, selectParseTreeNode } from './parseTree';
 
 const ACTIVATION_DEBUG = false;
 
@@ -98,11 +99,43 @@ export async function activate(context: vscode.ExtensionContext) {
 	context.subscriptions.push(disposable);
 
 
+	// Execute > Execute Latest Command and Show Metamodel of Java Alloy's
+	// editor window, which the C++ language server offers.
+	disposable = vscode.commands.registerCommand('alloy.executeLatestCommand', () => {
+		const editor = vscode.window.activeTextEditor;
+		if (editor && !editor.document.isUntitled && isAlloyLangId(editor.document.languageId))
+			client.sendNotification("ExecuteLatestAlloyCommand", [editor.document.uri.toString()]);
+	});
+	context.subscriptions.push(disposable);
+
+	disposable = vscode.commands.registerCommand('alloy.showMetamodel', () => {
+		const editor = vscode.window.activeTextEditor;
+		if (editor && !editor.document.isUntitled && isAlloyLangId(editor.document.languageId))
+			client.sendNotification("ShowMetamodel", [editor.document.uri.toString()]);
+	});
+	context.subscriptions.push(disposable);
+
+	// Execute > Show Parse Tree of Java Alloy's editor window.
+	const parseTree = new ParseTreeProvider(() => client);
+	context.subscriptions.push(vscode.window.registerTreeDataProvider('alloyParseTree', parseTree));
+	disposable = vscode.commands.registerCommand('alloy.showParseTree', async () => {
+		const editor = vscode.window.activeTextEditor;
+		if (!editor || editor.document.isUntitled || !isAlloyLangId(editor.document.languageId)) return;
+		const root = await client.sendRequest<ParseTreeNode | null>("ShowParseTree", [editor.document.uri.toString()]);
+		if (!root) return;
+		parseTree.show(root);
+		await vscode.commands.executeCommand('setContext', 'alloy.parseTreeShown', true);
+		await vscode.commands.executeCommand('alloyParseTree.focus');
+	});
+	context.subscriptions.push(disposable);
+	context.subscriptions.push(vscode.commands.registerCommand('alloy.parseTreeSelect', selectParseTreeNode));
+
 	disposable = vscode.commands.registerCommand('alloy.openLatestInstance', () => {
 		if(latestInstanceLink)
 			client.sendNotification("OpenModel", latestInstanceLink);
 		else
-			vscode.window.showWarningMessage("No Alloy instances generated yet!");
+			// The text of Java Alloy's SimpleGUI.doShowLatest.
+			vscode.window.showWarningMessage("No previous instances are available for viewing.");
 	});
 	context.subscriptions.push(disposable);
 

@@ -81,8 +81,32 @@
                 "command": "alloy.executeCommandUnderCursor",
                 "title": "Execute Current Alloy Command",
                 "category": "Alloy"
+            },
+            {
+                "command": "alloy.executeLatestCommand",
+                "title": "Execute Latest Command",
+                "category": "Alloy"
+            },
+            {
+                "command": "alloy.showMetamodel",
+                "title": "Show Metamodel",
+                "category": "Alloy"
+            },
+            {
+                "command": "alloy.showParseTree",
+                "title": "Show Parse Tree",
+                "category": "Alloy"
             }
         ],
+        "views": {
+            "explorer": [
+                {
+                    "id": "alloyParseTree",
+                    "name": "Parse Tree",
+                    "when": "alloy.parseTreeShown"
+                }
+            ]
+        },
         "keybindings": [
             {
                 "key": "ctrl+shift+a e",
@@ -121,6 +145,21 @@
             {
                 "key": "ctrl+shift+a l",
                 "command": "alloy.openLatestInstance"
+            },
+            {
+                "key": "ctrl+shift+a r",
+                "command": "alloy.executeLatestCommand",
+                "when": "editorTextFocus && editorLangId == 'alloy'"
+            },
+            {
+                "key": "ctrl+shift+a m",
+                "command": "alloy.showMetamodel",
+                "when": "editorTextFocus && editorLangId == 'alloy'"
+            },
+            {
+                "key": "ctrl+shift+a p",
+                "command": "alloy.showParseTree",
+                "when": "editorTextFocus && editorLangId == 'alloy'"
             }
         ],
         "breakpoints": [
