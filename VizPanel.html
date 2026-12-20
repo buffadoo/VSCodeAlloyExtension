@@ -38,6 +38,7 @@
         #exportDialog .buttons { text-align: right; margin-top: 10px; }
         #exportDialog .buttons button { margin-left: 6px; }
         .menu div:hover { background: #3875d7; color: #ffffff; }
+        .menu div.disabled, .menu div.disabled:hover { background: none; color: #a0a0a0; }
         #menubar { display: flex; flex: none; background: #f6f6f6; border-bottom: 1px solid #c0c0c0;
                    font: 12px "Lucida Grande", sans-serif; }
         #menubar span { padding: 3px 10px; cursor: default; }
@@ -75,7 +76,7 @@
 </head>
 
 <body>
-    <div id="menubar"><span id="fileMenuButton">File</span><span id="themeMenuButton">Theme</span></div>
+    <div id="menubar"><span id="fileMenuButton">File</span><span id="instanceMenuButton">Instance</span><span id="themeMenuButton">Theme</span></div>
     <div id="main">
     <div id="themePanel"><div id="themeTree"></div><div id="themeOptions"></div></div>
     <div id="right">
@@ -92,6 +93,7 @@
         <div data-kind="zoomToFit">Zoom to Fit</div>
         <div data-kind="export">Export to PNG or PDF</div>
     </div>
+    <div id="instanceMenu" class="menu"></div>
     <div id="fileMenu" class="menu">
         <div id="exportToItem">Export To &#x25B8;</div>
     </div>
@@ -378,6 +380,7 @@
             currentId = v.id;
             view = v;
             makeToolbar(v.toolbar);
+            makeInstanceMenu(v.instanceMenu);
             const viz = v.mode === "viz";
             panesDiv.style.display = viz ? "flex" : "none";
             document.getElementById("views").style.display = viz ? "none" : "flex";
@@ -657,6 +660,51 @@
                 options.appendChild(r);
             });
         }
+
+        // The Instance menu of VizGUI, with the items that the server shows,
+        // and their keys: Ctrl (Cmd on macOS) with N, C, T, I, F, Left and
+        // Right.
+        const instanceMenu = document.getElementById("instanceMenu");
+        const instanceKeys = { next: "n", config: "c", path: "t", init: "i", fork: "f", navLeft: "ArrowLeft", navRight: "ArrowRight" };
+        let instanceItems = [];
+        function makeInstanceMenu(items) {
+            instanceItems = items || [];
+            instanceMenu.textContent = "";
+            for (const item of instanceItems) {
+                if (!item.visible)
+                    continue;
+                const row = document.createElement("div");
+                row.textContent = item.text;
+                if (!item.enabled)
+                    row.className = "disabled";
+                row.addEventListener("click", () => {
+                    if (!item.enabled)
+                        return;
+                    hideMenus();
+                    sendAction({ action: item.name });
+                });
+                instanceMenu.appendChild(row);
+            }
+        }
+        document.getElementById("instanceMenuButton").addEventListener("click", ev => {
+            const r = ev.target.getBoundingClientRect();
+            instanceMenu.style.left = (r.left + window.scrollX) + "px";
+            instanceMenu.style.top = (r.bottom + window.scrollY) + "px";
+            instanceMenu.style.display = "block";
+        });
+        window.addEventListener("keydown", ev => {
+            if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey)
+                return;
+            if (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA")
+                return;
+            const key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+            const item = instanceItems.find(i => instanceKeys[i.name] === key);
+            if (!item || !item.visible || !item.enabled)
+                return;
+            ev.preventDefault();
+            hideMenus();
+            sendAction({ action: item.name });
+        });
 
         // File > Export To: the extension chooses the file and asks the
         // server for the export.
@@ -999,6 +1047,7 @@
         function hideMenus() {
             popup.style.display = "none";
             fileMenu.style.display = "none";
+            instanceMenu.style.display = "none";
             exportMenu.style.display = "none";
             projectionMenu.style.display = "none";
             themeMenu.style.display = "none";
@@ -1017,9 +1066,9 @@
             });
         window.addEventListener("mousedown", ev => {
             if (!popup.contains(ev.target) && !projectionMenu.contains(ev.target) && !themeMenu.contains(ev.target)
-                && !fileMenu.contains(ev.target) && !exportMenu.contains(ev.target)
+                && !fileMenu.contains(ev.target) && !exportMenu.contains(ev.target) && !instanceMenu.contains(ev.target)
                 && ev.target.tagName !== "CANVAS" && ev.target.id !== "projection" && ev.target.id !== "themeMenuButton"
-                && ev.target.id !== "fileMenuButton")
+                && ev.target.id !== "fileMenuButton" && ev.target.id !== "instanceMenuButton")
                 hideMenus();
         });
         if (vscode) vscode.postMessage({ method: "ready" });
