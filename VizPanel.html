@@ -33,6 +33,16 @@
         #menubar span:hover { background: #3875d7; color: #ffffff; }
         #main { display: flex; flex: 1 1 auto; min-height: 0; }
         #right { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+        #views { display: none; flex: 1 1 auto; min-height: 0; }
+        #views .text { flex: 1 1 0; overflow: auto; min-width: 0; margin: 0; padding: 4px;
+                       font: 12px "Lucida Console", Menlo, monospace; background: #ffffff; }
+        #views .text + .text { border-left: 1px solid #c0c0c0; }
+        #views .text mark { background: #ffff00; color: inherit; }
+        #views .tree { flex: 1 1 auto; overflow: auto; padding: 8px 2px 2px 8px; background: #ffffff;
+                       font: 12px "Lucida Grande", sans-serif; }
+        #views .tree div { white-space: nowrap; cursor: default; padding: 1px 0; }
+        #views .tree div.selected > span.label { background: #3875d7; color: #ffffff; }
+        #views .tree .toggle { display: inline-block; width: 14px; color: #606060; }
         #themePanel { display: none; flex-direction: column; flex: none; width: 400px; min-width: 200px;
                       resize: horizontal; overflow: hidden; border-right: 1px solid #c0c0c0; background: #ffffff;
                       font: 12px "Lucida Grande", sans-serif; }
@@ -58,17 +68,10 @@
     <div id="main">
     <div id="themePanel"><div id="themeTree"></div><div id="themeOptions"></div></div>
     <div id="right">
-    <div id="toolbar">
-        <button id="closeTheme" title="Close the theme customization panel">Close</button>
-        <button id="applyTheme" title="Apply the changes to the current theme">Apply</button>
-        <button id="openTheme" title="Open the theme customization panel">Theme</button>
-        <button id="magicLayout" title="Automatic theme customization (will reset current theme)">Magic Layout</button>
-        <button id="navLeft" title="Show the previous state">&#x2190;</button>
-        <button id="navRight" title="Show the next state">&#x2192;</button>
-        <button id="projection">Projection: none</button>
-    </div>
+    <div id="toolbar"></div>
     <canvas id="trace" height="50"></canvas>
     <div id="panes"></div>
+    <div id="views"></div>
     <div id="nav"></div>
     </div>
     </div>
@@ -337,20 +340,121 @@
                 vscode.postMessage({ method: "closeGraph", data: { id: currentId } });
             currentId = v.id;
             view = v;
-            const navLeft = document.getElementById("navLeft"), navRight = document.getElementById("navRight");
-            navLeft.style.display = navRight.style.display = v.isTrace ? "" : "none";
-            navLeft.textContent = v.navLeft.text;
-            navLeft.disabled = !v.navLeft.enabled;
-            document.getElementById("projection").textContent = v.projection.text;
+            makeToolbar(v.toolbar);
+            const viz = v.mode === "viz";
+            panesDiv.style.display = viz ? "flex" : "none";
+            document.getElementById("views").style.display = viz ? "none" : "flex";
             makePanes(v.panes.length);
             v.panes.forEach((graph, i) => drawPane(i, graph));
-            makeTypePanels(v.typePanels);
+            makeTypePanels(viz ? v.typePanels : []);
+            makeViews(v);
             const open = v.settingsOpen === 1;
-            document.getElementById("closeTheme").style.display = open ? "" : "none";
-            document.getElementById("applyTheme").style.display = open ? "" : "none";
-            document.getElementById("openTheme").style.display = v.settingsOpen === 0 ? "" : "none";
             makeThemePanel(open ? v.themePanel : null);
             drawTrace();
+        }
+
+        // The toolbar of VizGUI, with the buttons that the server shows.
+        function toolbarClick(name, button) {
+            switch (name) {
+                case "viz": case "txt": case "table": case "tree":
+                    sendAction({ action: "mode", mode: name });
+                    break;
+                case "projection": openProjectionMenu(button); break;
+                case "magicLayout": themeMenuItem("magic"); break;
+                case "loadTheme": themeMenuItem("load"); break;
+                case "saveTheme": themeMenuItem("save"); break;
+                case "saveThemeAs": themeMenuItem("saveAs"); break;
+                case "resetTheme": themeMenuItem("reset"); break;
+                default: sendAction({ action: name });
+            }
+        }
+        function makeToolbar(buttons) {
+            const toolbar = document.getElementById("toolbar");
+            toolbar.textContent = "";
+            for (const b of buttons) {
+                if (!b.visible)
+                    continue;
+                const button = document.createElement("button");
+                button.textContent = b.text;
+                button.disabled = !b.enabled;
+                if (b.name === "projection")
+                    button.id = "projection";
+                button.addEventListener("click", () => toolbarClick(b.name, button));
+                toolbar.appendChild(button);
+            }
+        }
+
+        // A text area of the Txt or Table view, with the highlighted ranges,
+        // given in UTF-16 offsets as JavaScript strings count them.
+        function textArea(pane) {
+            const pre = document.createElement("pre");
+            pre.className = "text";
+            pre.style.whiteSpace = pane.wrap ? "pre-wrap" : "pre";
+            const ranges = pane.highlights.slice().sort((a, b) => a[0] - b[0]);
+            let at = 0;
+            for (const [start, end] of ranges) {
+                if (end <= at)
+                    continue;
+                const from = Math.max(start, at);
+                if (from > at)
+                    pre.appendChild(document.createTextNode(pane.text.substring(at, from)));
+                const mark = document.createElement("mark");
+                mark.textContent = pane.text.substring(from, end);
+                pre.appendChild(mark);
+                at = end;
+            }
+            pre.appendChild(document.createTextNode(pane.text.substring(at)));
+            return pre;
+        }
+
+        // The Tree view: the rows of the server's tree; a click on the
+        // triangle or a double click on a row expands or collapses it.
+        let selectedTreeNode = null;
+        function makeViews(v) {
+            const views = document.getElementById("views");
+            const old = views.firstElementChild;
+            const scroll = old ? [old.scrollLeft, old.scrollTop] : [0, 0];
+            views.textContent = "";
+            if (v.mode === "txt" || v.mode === "table") {
+                for (const pane of v.textPanes)
+                    views.appendChild(textArea(pane));
+            } else if (v.mode === "tree" && v.tree) {
+                const tree = document.createElement("div");
+                tree.className = "tree";
+                for (const row of v.tree) {
+                    const div = document.createElement("div");
+                    div.style.paddingLeft = (16 * (row.depth - 1)) + "px";
+                    if (row.node === selectedTreeNode)
+                        div.className = "selected";
+                    const toggle = document.createElement("span");
+                    toggle.className = "toggle";
+                    toggle.textContent = row.leaf ? "" : (row.expanded ? "▾" : "▸");
+                    const label = document.createElement("span");
+                    label.className = "label";
+                    label.append(...labelNodes(row.text));
+                    div.append(toggle, label);
+                    toggle.addEventListener("click", () => sendAction({ action: "treeToggle", node: row.node }));
+                    div.addEventListener("click", ev => {
+                        if (ev.target === toggle)
+                            return;
+                        selectedTreeNode = row.node;
+                        for (const d of tree.children)
+                            d.classList.remove("selected");
+                        div.classList.add("selected");
+                    });
+                    div.addEventListener("dblclick", () => {
+                        if (!row.leaf)
+                            sendAction({ action: "treeToggle", node: row.node });
+                    });
+                    tree.appendChild(div);
+                }
+                views.appendChild(tree);
+            }
+            const now = views.firstElementChild;
+            if (now && old && old.className === now.className) {
+                now.scrollLeft = scroll[0];
+                now.scrollTop = scroll[1];
+            }
         }
 
         // The text of a Swing label: text that starts with <html> is HTML, of
@@ -536,18 +640,10 @@
                 hideMenus();
                 themeMenuItem(item.dataset.item);
             });
-        document.getElementById("openTheme").addEventListener("click", () => sendAction({ action: "openTheme" }));
-        document.getElementById("closeTheme").addEventListener("click", () => sendAction({ action: "closeTheme" }));
-        document.getElementById("applyTheme").addEventListener("click", () => sendAction({ action: "applyTheme" }));
-        document.getElementById("magicLayout").addEventListener("click", () => themeMenuItem("magic"));
-
-        document.getElementById("navLeft").addEventListener("click", () => sendAction({ action: "navLeft" }));
-        document.getElementById("navRight").addEventListener("click", () => sendAction({ action: "navRight" }));
-
         // The projection menu, which Java fills when the button is pressed:
         // an item for each type that can be projected, checked when it is
         // projected.
-        document.getElementById("projection").addEventListener("click", ev => {
+        function openProjectionMenu(button) {
             if (!view)
                 return;
             projectionMenu.textContent = "";
@@ -560,11 +656,11 @@
                 });
                 projectionMenu.appendChild(div);
             });
-            const r = ev.target.getBoundingClientRect();
+            const r = button.getBoundingClientRect();
             projectionMenu.style.left = (r.left + window.scrollX) + "px";
             projectionMenu.style.top = (r.bottom + window.scrollY) + "px";
             projectionMenu.style.display = "block";
-        });
+        }
 
         window.addEventListener("message", event => {
             const req = event.data;

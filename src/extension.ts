@@ -317,6 +317,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	// The visualizer that the panel shows, which the server forgets when
 	// the panel closes.
 	let vizGraphId: number | null = null;
+	let vizModeSetFor: number | null = null;
 
 	// The Theme menu and the Magic Layout button of Java's VizGUI: the
 	// questions that Java asks with OurDialog, and its file choosers. The
@@ -405,6 +406,9 @@ export async function activate(context: vscode.ExtensionContext) {
 						client.sendNotification("ViewerEvent", req.data);
 						break;
 					case "vizAction":
+						// Java's VizGUI keeps the view in the preferences.
+						if (req.data.action === "mode")
+							context.globalState.update("alloy.vizMode", req.data.mode);
 						client.sendNotification("VizAction", req.data);
 						break;
 					case "themeMenu":
@@ -429,6 +433,14 @@ export async function activate(context: vscode.ExtensionContext) {
 		if (message.method === "showViz") {
 			if (message.data.file)
 				_vizPanel.title = "Alloy Visualizer: " + path.basename(message.data.file);
+			// A new visualizer shows the view last chosen, as Java's VizGUI
+			// reads it from the preferences.
+			const mode = context.globalState.get<string>("alloy.vizMode");
+			if (message.data.id !== vizModeSetFor) {
+				vizModeSetFor = message.data.id;
+				if (mode && mode !== message.data.mode)
+					client.sendNotification("VizAction", { id: message.data.id, action: "mode", mode: mode });
+			}
 		}
 		if (vizPanelReady)
 			_vizPanel.webview.postMessage(message);
