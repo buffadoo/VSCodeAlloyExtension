@@ -109,7 +109,10 @@
     </div>
     <div id="instanceMenu" class="menu"></div>
     <div id="fileMenu" class="menu">
+        <div data-item="open">Open...</div>
         <div id="exportToItem">Export To &#x25B8;</div>
+        <div data-item="close">Close</div>
+        <div data-item="closeAll">Close All</div>
     </div>
     <div id="exportMenu" class="menu">
         <div data-item="dot">Dot...</div>
@@ -791,6 +794,13 @@
             exportMenu.style.top = (r.top + window.scrollY) + "px";
             exportMenu.style.display = "block";
         });
+        // File > Open..., Close and Close All of Java's VizGUI.
+        for (const item of fileMenu.querySelectorAll("[data-item]"))
+            item.addEventListener("click", () => {
+                hideMenus();
+                if (currentId !== null && vscode)
+                    vscode.postMessage({ method: "fileMenu", data: { id: currentId, item: item.dataset.item } });
+            });
         for (const item of exportMenu.children)
             item.addEventListener("click", () => {
                 hideMenus();

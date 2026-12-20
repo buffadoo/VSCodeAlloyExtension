@@ -265,6 +265,14 @@ export async function activate(context: vscode.ExtensionContext) {
 		client.onNotification("alloy/showViz", params => {
 			postToVizPanel({ method: "showViz", data: params });
 		});
+		// Java's VizGUI hides its window after doClose of the last instance
+		// and after doCloseAll; the server has done the close already.
+		client.onNotification("alloy/closeViz", () => {
+			if (_vizPanel) {
+				vizGraphId = null;
+				_vizPanel.dispose();
+			}
+		});
 		client.onNotification("alloy/showGraph", params => {
 			postToVizPanel({ method: "showGraph", data: params });
 		});
@@ -383,6 +391,17 @@ export async function activate(context: vscode.ExtensionContext) {
 	// File > Export To > Dot, XML and Predicate (VizGUI.doExportDot,
 	// doExportXml and doExportPred).
 	async function fileMenu(data: { id: number, item: string }) {
+		// Java's doLoad asks for an ".xml instance file".
+		if (data.item === "open") {
+			const uris = await vscode.window.showOpenDialog({ canSelectMany: false, filters: { ".xml instance files": ["xml"] } });
+			if (uris && uris.length > 0)
+				client.sendNotification("VizAction", { id: data.id, action: "open", file: uris[0].fsPath });
+			return;
+		}
+		if (data.item === "close" || data.item === "closeAll") {
+			client.sendNotification("VizAction", { id: data.id, action: data.item });
+			return;
+		}
 		if (data.item === "predicate") {
 			const result = await vizExport({ id: data.id, export: "predicate" });
 			if (result && typeof result.text === "string") {
