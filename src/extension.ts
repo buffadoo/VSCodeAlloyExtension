@@ -129,11 +129,21 @@ export async function activate(context: vscode.ExtensionContext) {
 
 	let port: number = Math.floor(randomNumber(49152, 65535));
 	let serverExecOptions: ExecutableOptions = {stdio: "pipe"};
-	let serverExec: Executable = {
+	// The C++ version of Alloy (alloy-cpp) runs the language server when the
+	// setting alloy.languageServerPath names its "alloy" program; otherwise
+	// the Java Alloy jar runs it. The jar still runs the editor and the
+	// visualizer.
+	const languageServerPath: string = vscode.workspace.getConfiguration("alloy").get("languageServerPath", "");
+	let serverExec: Executable = languageServerPath ? {
+		command: languageServerPath,
+		args: ["ls", port.toString()],
+		options: serverExecOptions
+	} : {
 		command: "java",
 		args: ["-jar", alloyJar, "ls", port.toString()],
 		options: serverExecOptions
 	};
+	outputChannel.appendLine("language server: " + serverExec.command + " " + serverExec.args!.join(" "));
 
 	type nil = null | undefined;
 	let commands : Map<Uri, vscode.CodeLens[] | nil> = new Map();
@@ -225,7 +235,9 @@ export async function activate(context: vscode.ExtensionContext) {
 	});
 	lsProc.on("error", (err) => {
 		outputChannel.appendLine("ERROR CREATING ALLOY PROCESS: " + err);
-		vscode.window.showErrorMessage("Could not start the Alloy process, make sure Java is installed and included in PATH." +
+		vscode.window.showErrorMessage((languageServerPath ?
+										"Could not start the Alloy language server " + languageServerPath + "." :
+										"Could not start the Alloy process, make sure Java is installed and included in PATH.") +
 										" Error: " + err.message);
 	});
 	if (lsProc.pid){

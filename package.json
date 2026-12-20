@@ -46,6 +46,11 @@
                         ],
                         "default": "codelens",
                         "description": "How run and check commands are highlighted in code"
+                    },
+                    "alloy.languageServerPath": {
+                        "type": "string",
+                        "default": "",
+                        "description": "Path of the alloy program of the C++ version of Alloy (alloy-cpp), which then runs the language server. When empty, the Java Alloy jar runs it. The editor and the visualizer run with the jar."
                     }
                 }
             }
