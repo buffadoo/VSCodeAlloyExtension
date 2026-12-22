@@ -1,3 +1,10 @@
+## 0.1.10 (Buffadoo)
+
+- The modern theme draws the graph itself: atoms are cards with their values in two columns, arrows are curved lines with a label, and many unchanged values are folded.
+- An atom is at the same place before and after a step. A changed value shows the old and the new one, and "+" and "−" mark the arrows that the step adds and removes.
+- Dragging moves a card or the graph, the wheel moves it and with Ctrl or Cmd zooms, and pointing at a card shows its arrows.
+- The toolbar is above the whole page, and the trace shows changes in fewer words.
+
 ## 0.1.9 (Buffadoo)
 
 - The visualizer has a modern look in the colours and the font of VS Code, also in a dark theme. One toolbar replaces the menu bar, the buttons with images and the overview of the states, and the trace on the left is a timeline. The menus of the menu bar are under "⋯".

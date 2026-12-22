@@ -59,7 +59,11 @@ export async function activate(context: vscode.ExtensionContext) {
 	outputChannel.appendLine("alloyJar: " + alloyJar);
 	
 	alloyWebViewContent = fs.readFileSync(context.asAbsolutePath("AlloyPanel.html")).toString();
-	vizWebViewContent = fs.readFileSync(context.asAbsolutePath("VizPanel.html")).toString();
+	// The files that the page of the visualizer uses are put into it.
+	const readFile = (name: string) => fs.readFileSync(context.asAbsolutePath(name)).toString();
+	vizWebViewContent = readFile("VizPanel.html")
+		.replace('<link rel="stylesheet" href="VizCards.css">', () => "<style>" + readFile("VizCards.css") + "</style>")
+		.replace(/<script src="(VizLayout|VizCards)\.js"><\/script>/g, (_, name) => "<script>" + readFile(name + ".js") + "</script>");
 	
 
 	let disposable = vscode.commands.registerCommand('alloy.executeCommand', (uri: String, ind: number, line: number, char: number) => {

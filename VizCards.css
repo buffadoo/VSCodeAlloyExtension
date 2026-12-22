@@ -1,0 +1,47 @@
+/* The cards of the modern theme. --hue is the colour of the theme of the graph. */
+#cards { display: none; flex: 1 1 auto; min-height: 0; }
+body.modern #cards.on { display: flex; }
+body.modern #cards.on ~ #panes, body.modern #paneTitles { display: none !important; }
+.card-pane { flex: 1 1 0; min-width: 0; position: relative; overflow: hidden; cursor: grab; user-select: none;
+             background: radial-gradient(color-mix(in srgb, var(--muted) 22%, transparent) 1px, transparent 1px) 0 0 / 22px 22px; }
+.card-pane + .card-pane { border-left: 1px solid var(--line); }
+.card-pane:active { cursor: grabbing; }
+.world { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+.world svg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; z-index: 1; }
+.pane-title { position: absolute; left: 14px; top: 12px; z-index: 3; padding: 4px 10px; border-radius: 6px; font-weight: 600; font-size: 12px;
+              background: var(--raised); border: 1px solid var(--line); }
+.pane-title small { font-size: 12px; font-weight: 400; color: var(--muted); }
+.pane-error { padding: 50px 16px; white-space: pre-wrap; color: var(--muted); font: 13px var(--ui); }
+.card { position: relative; box-sizing: border-box; padding: 9px 12px 10px; border-radius: 9px; cursor: default; font-size: 12px; line-height: 1.5;
+        --clear: oklch(from var(--hue) 0.66 calc(c * 1.7) h);
+        border: 1px solid color-mix(in srgb, var(--clear) 55%, var(--page));
+        background: color-mix(in srgb, var(--clear) 13%, var(--page)); transition: opacity 0.12s; }
+.card.plain { --clear: var(--muted); background: color-mix(in srgb, var(--muted) 9%, var(--page)); }
+.card.root { position: absolute; width: max-content; min-width: 130px; max-width: 420px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.10), 0 4px 14px rgba(0, 0, 0, 0.07); }
+.card.changed { border: 2px solid var(--vscode-editorWarning-foreground, #c98a1b); padding: 8px 11px 9px;
+                background: color-mix(in srgb, var(--vscode-editorWarning-foreground, #e0a030) 15%, var(--page)); }
+.card-title { font-weight: 600; font-size: 13px; }
+.card-kind { color: var(--muted); font-size: 11px; }
+.card-note { display: inline-block; margin: 3px 4px 1px 0; padding: 0 7px; border-radius: 9px; font-size: 11px; color: var(--muted);
+             background: color-mix(in srgb, var(--muted) 16%, transparent); }
+.values { display: grid; grid-template-columns: auto 1fr; gap: 1px 14px; margin-top: 3px; }
+.values .name { color: var(--muted); }
+.values .value { overflow-wrap: anywhere; }
+.values .old { color: var(--muted); }
+.card .fold { display: block; margin: 2px 0 0; padding: 0; border: none; background: none; cursor: pointer; font: 12px var(--ui); color: var(--accent); }
+.card .fold:hover { text-decoration: underline; }
+.parts { display: grid; gap: 8px; margin-top: 9px; }
+.parts.wide { grid-template-columns: 1fr 1fr; }
+.edge { fill: none; stroke: color-mix(in srgb, var(--hue) 65%, var(--muted)); stroke-width: 1.5; transition: opacity 0.12s; }
+.edge.head { fill: color-mix(in srgb, var(--hue) 65%, var(--muted)); stroke: none; }
+.edge.added, .edge.removed { stroke-width: 2.25; }
+.edge.head.added, .edge.head.removed { stroke-width: 0; }
+.edge.contradiction { --hue: var(--vscode-errorForeground, #d1242f); stroke: var(--hue); stroke-width: 2.5; }
+.edge.head.contradiction { fill: var(--hue); stroke-width: 0; }
+.edge-label { position: absolute; z-index: 2; padding: 1px 8px; border-radius: 9px; font-size: 11px; line-height: 16px; white-space: nowrap;
+              background: var(--page); border: 1px solid color-mix(in srgb, var(--hue) 40%, var(--page)); transition: opacity 0.12s;
+              color: color-mix(in srgb, var(--hue) 70%, var(--text)); }
+.edge-label.added::before { content: "+\a0"; font-weight: 700; }
+.edge-label.removed::before { content: "\2212\a0"; font-weight: 700; }
+.edge-label.contradiction { --hue: var(--vscode-errorForeground, #d1242f); color: var(--hue); border-color: var(--hue); font-weight: 600; }
+.highlighting .card.root:not(.near), .highlighting .edge:not(.near), .highlighting .edge-label:not(.near) { opacity: 0.25; }

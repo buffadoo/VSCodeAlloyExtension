@@ -5,6 +5,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Alloy Visualizer</title>
+    <link rel="stylesheet" href="VizCards.css">
+    <script src="VizLayout.js"></script>
+    <script src="VizCards.js"></script>
     <style>
         :root { color-scheme: light; }
         html, body { margin: 0; padding: 0; height: 100%; }
@@ -143,7 +146,7 @@
         body.modern ::-webkit-scrollbar, body.modern ::-webkit-scrollbar-corner { background: transparent; }
         body.modern ::-webkit-scrollbar-thumb { background: var(--vscode-scrollbarSlider-background, #c4c4c4); }
         body.modern #menubar, body.modern #trace { display: none !important; }
-        body.modern #toolbar { gap: 4px; padding: 6px 10px; background: var(--page); border-color: var(--line); }
+        body.modern #toolbar { gap: 4px; padding: 7px 12px; background: var(--page); border-color: var(--line); }
         body.modern #toolbar button { font: 13px var(--ui); color: var(--text); padding: 5px 9px; border-radius: 6px; margin: 0;
                                       border: none; background: none; }
         body.modern #toolbar button:not(:disabled):hover { background: var(--hover); }
@@ -172,30 +175,36 @@
         body.modern .menu div .key { color: inherit; opacity: 0.65; }
         body.modern #projectionMenu .first:not(:first-child) { border-top: none; }
         .check-mark { display: inline-block; width: 18px; flex: none; }
-        body.modern #states { width: 290px; font: 12px var(--ui); background: var(--side); border-color: var(--line); padding: 8px 0;
-                              box-sizing: border-box; }
-        body.modern #states .state { position: relative; border: none; padding: 5px 12px 9px 34px; }
-        body.modern #states .state::before { content: ""; position: absolute; left: 17px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+        body.modern #states { width: 280px; font: 12px var(--ui); background: var(--side); border-color: var(--line); padding: 10px 0;
+                              box-sizing: border-box; line-height: 1.5; }
+        body.modern #states .state { position: relative; border: none; padding: 4px 14px 12px 36px; }
+        body.modern #states .state::before { content: ""; position: absolute; left: 18px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+        body.modern #states .state:first-child::before { top: 12px; }
+        body.modern #states .state:last-child::before { bottom: 18px; }
         body.modern #states .state.shown { background: none; }
         body.modern #states .state .title { position: relative; font-size: 13px; font-weight: 600; display: block; }
-        body.modern #states .state .title::before { content: ""; position: absolute; left: -21px; top: 3px; width: 7px; height: 7px;
+        body.modern #states .state .title::before { content: ""; position: absolute; left: -22px; top: 4px; width: 7px; height: 7px;
                                                     border: 2px solid var(--muted); border-radius: 50%; background: var(--side); }
         body.modern #states .state.shown .title::before { background: var(--accent); border-color: var(--accent); }
-        body.modern #states .state .title .part { color: var(--accent); font-size: 12px; }
+        body.modern #states .state .title .part { color: var(--muted); font-size: 12px; }
+        body.modern #states .predicates { padding: 0 0 10px; }
         body.modern #states .predicates::before { content: none; }
-        body.modern .predicate { background: var(--tint); color: var(--accent); border-radius: 6px; font: 12px var(--code); padding: 4px 8px; }
-        body.modern #states .predicate { max-width: 100%; margin: 2px 0; }
+        body.modern .predicate { background: var(--tint); color: var(--text); border-radius: 6px; font: 12px var(--ui); padding: 4px 9px; }
+        body.modern .predicate .action { color: var(--accent); font-weight: 600; }
+        body.modern #states .predicate { display: block; width: fit-content; max-width: 100%; margin: 3px 0; font-size: 11px; overflow: hidden;
+                                         white-space: nowrap; text-overflow: ellipsis; }
+        body.modern #states .row { text-indent: 0; margin-left: -28px; }
+        body.modern #states .row .toggle { margin-left: -14px; }
+        body.modern #states .row .value { padding-left: 6px; }
+        body.modern #states .row .old { color: var(--muted); }
+        body.modern #states .row .item { display: block; padding-left: 10px; }
         body.modern #states .row .toggle, body.modern #states .row .count, body.modern #views .tree .toggle { color: var(--muted); }
         body.modern #states .removed { color: var(--vscode-gitDecoration-deletedResourceForeground, #b3261e); }
         body.modern #states .added { color: var(--vscode-gitDecoration-addedResourceForeground, #1b7a34); }
-        body.modern #stepPredicates { background: var(--page); border-color: var(--line); color: var(--muted); font: 13px var(--ui); padding: 7px 12px; }
-        body.modern #stepPredicates .predicate { font: 600 15px var(--code); border-radius: 6px; padding: 4px 11px; }
-        body.modern #paneTitles { font: 600 12px var(--ui); color: var(--text); background: var(--page); border-color: var(--line); }
-        body.modern #paneTitles > span { padding: 5px 12px; }
-        body.modern #paneTitles > span + span, body.modern .pane + .pane, body.modern #views .text + .text { border-color: var(--line); }
-        body.modern .pane { background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 20px 20px local, var(--page); }
-        body.modern.vscode-dark .pane canvas, body.modern.vscode-high-contrast:not(.vscode-high-contrast-light) .pane canvas {
-            filter: invert(0.88) hue-rotate(180deg); }
+        body.modern #stepPredicates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; background: var(--page);
+                                      border-color: var(--line); color: var(--muted); font: 12px var(--ui); padding: 8px 14px; }
+        body.modern #stepPredicates:empty { display: none; }
+        body.modern #stepPredicates .predicate { font: 14px var(--ui); padding: 4px 11px; margin: 0; }
         body.modern #nav { background: var(--page); border-color: var(--line); }
         body.modern select, body.modern input:not([type=radio]), body.modern #nav button, body.modern #exportDialog button {
             font: 13px var(--ui); color: var(--vscode-input-foreground, inherit); background: var(--vscode-input-background, #ffffff);
@@ -235,6 +244,7 @@
     <canvas id="trace" height="50"></canvas>
     <div id="stepPredicates"></div>
     <div id="paneTitles"></div>
+    <div id="cards"></div>
     <div id="panes"></div>
     <div id="views"></div>
     <div id="nav"></div>
@@ -435,6 +445,7 @@
         let currentId = null;
         let view = null;
         let panes = [];
+        const cards = new VizCards(document.getElementById("cards"));
 
         function sendAction(action) {
             if (currentId === null || !vscode)
@@ -580,7 +591,11 @@
             document.getElementById("views").style.display = viz ? "none" : "flex";
             makePanes(v.panes.length);
             makePaneTitles(viz ? v.variables : null, v.panes.length);
-            v.panes.forEach((graph, i) => showPane(i, graph));
+            document.getElementById("cards").classList.toggle("on", isModern() && viz);
+            if (!isModern())
+                v.panes.forEach((graph, i) => showPane(i, graph));
+            else if (viz)
+                cards.show(cardGraphs(v));
             makeStates(v.variables);
             makeTypePanels(viz ? v.typePanels : []);
             makeViews(v);
@@ -702,7 +717,22 @@
             cell.append(textSpan("now " + values.length, "count"));
             return cell;
         }
+        // The change of a value: the old and the new one, or what was added and removed.
+        function modernChangeCell({ values, added, removed, isSig }) {
+            const cell = textSpan("", "value");
+            if (!isSig && values.length <= 1 && removed.length <= 1)
+                cell.append(textSpan(removed.join("") || "none", "old"), " \u2192 ", textSpan(values.join("") || "none", values.length > 0 ? "added" : "old"));
+            else {
+                for (const name of added)
+                    cell.append(textSpan("+ " + name, "added item"));
+                for (const name of removed)
+                    cell.append(textSpan("\u2212 " + name, "removed item"));
+            }
+            return cell;
+        }
         function valueCell(variable) {
+            if (isModern() && isChanged(variable))
+                return modernChangeCell(variable);
             const { values, added, removed } = variable;
             if (isChanged(variable) && values.length > longValue)
                 return longChangeCell(variable);
@@ -817,7 +847,15 @@
         // TLA+ names the action of each step.
         function predicatesOf(variables, before) {
             const texts = before < 0 ? [] : variables.predicates[before];
-            return texts.map(text => textSpan(text, "predicate"));
+            return texts.map(text => {
+                const predicate = textSpan("", "predicate"), at = isModern() ? text.indexOf("[") : -1;
+                predicate.title = text;
+                if (at < 0)
+                    predicate.textContent = text;
+                else
+                    predicate.append(textSpan(text.slice(0, at), "action"), " " + text.slice(at + 1, -1));
+                return predicate;
+            });
         }
         // The predicates of the step to a state, above the state.
         function stepRow(variables, before) {
@@ -869,7 +907,7 @@
                 [textSpan("Before: state " + before, ""), textSpan("After: state " + after, "")]));
             const predicates = predicatesOf(variables, before);
             if (predicates.length > 0)
-                stepDiv.append("Step from state " + before + " to state " + after + ":", ...predicates);
+                stepDiv.append(isModern() ? "State " + before + " \u2192 " + after : "Step from state " + before + " to state " + after + ":", ...predicates);
         }
         // The arrow keys walk through the steps, and Home and End go to the
         // first and the last one.
@@ -1611,6 +1649,13 @@
             canvas.addEventListener("contextmenu", ev => ev.preventDefault());
         }
 
+        document.getElementById("cards").addEventListener("contextmenu", ev => {
+            ev.preventDefault();
+            hideMenus();
+            const pane = ev.target.closest(".card-pane");
+            popupPane = panes[[...pane.parentElement.children].indexOf(pane)];
+            showMenu(popup, ev.clientX, ev.clientY);
+        });
         window.addEventListener("mousemove", ev => {
             if (pressedPane !== null && ev.target !== pressedPane.canvas)
                 sendMove(pressedPane, "drag", ev);
@@ -1647,6 +1692,12 @@
         const isModern = () => document.body.classList.contains("modern");
         function setModern(on) {
             document.body.classList.toggle("modern", on);
+            // The modern toolbar is above the trace too.
+            const toolbar = document.getElementById("toolbar");
+            if (on)
+                document.getElementById("main").before(toolbar);
+            else
+                document.getElementById("right").prepend(toolbar);
             modernItem.textContent = (on ? "\u2713 " : "") + "Modern Theme";
             hideMenus();
             if (view)
@@ -1660,6 +1711,15 @@
         });
         function checkMark(isOn) {
             return isModern() ? textSpan(isOn ? "\u2713" : "", "check-mark") : imageOf(isOn ? "cb1" : "cb0");
+        }
+        // The graphs of the states, and only one when nothing changes in the step.
+        function cardGraphs({ panes: graphs, variables }) {
+            if (!variables || graphs.length !== 2)
+                return graphs;
+            const { before, after } = variables;
+            if (isStepWithoutChange(variables))
+                return [{ ...graphs[0], title: "State " + before + " \u00b7 nothing changes in this step" }];
+            return [{ ...graphs[0], title: "Before \u00b7 state " + before }, { ...graphs[1], title: "After \u00b7 state " + after }];
         }
         const viewNames = { viz: "Graph", table: "Table", tree: "Tree", txt: "Text" };
         const newNames = ["path", "next", "config", "init", "fork"];
@@ -1783,12 +1843,10 @@
         // The zoom buttons, for all graphs that are shown.
         for (const button of document.querySelectorAll("#zoom button"))
             button.addEventListener("click", () => {
-                for (const pane of panes) {
-                    if (pane.div.clientWidth === 0)
-                        continue;
-                    pane.isFitted = button.dataset.kind === "zoomToFit";
-                    sendEvent(pane, button.dataset.kind, 0, 0);
-                }
+                if (button.dataset.kind === "zoomToFit")
+                    cards.fit();
+                else
+                    cards.zoom(button.dataset.kind === "zoomIn" ? 1.25 : 0.8);
             });
         // The menu bar: a click opens a menu or closes it, and while one is
         // open the mouse opens the others by moving onto them.
@@ -1906,6 +1964,11 @@
                 if (item.dataset.kind === "export") {
                     if (currentId !== null && vscode)
                         vscode.postMessage({ method: "exportDialog", data: { id: currentId, pane: popupPane.index } });
+                } else if (isModern()) {
+                    if (item.dataset.kind === "zoomToFit")
+                        cards.fit();
+                    else
+                        cards.zoom(item.dataset.kind === "zoomIn" ? 1.25 : 0.8);
                 } else {
                     popupPane.isFitted = item.dataset.kind === "zoomToFit";
                     sendEvent(popupPane, item.dataset.kind, 0, 0);
