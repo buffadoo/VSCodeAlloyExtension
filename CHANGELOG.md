@@ -1,3 +1,9 @@
+## 0.1.2 (Buffadoo)
+
+- The visualizer shows a trace in a column on the left: the variables of each state, with what changed since the state before. The graphs on the right show the states before and after the step.
+- The arrow keys walk through the steps of the trace; Home and End go to the first and the last one.
+- "Only what changed" in the projection menu hides the atoms and the arrows that are the same in both states. It is on at first; turn it off to see the full instance.
+
 ## 0.1.1 (Buffadoo)
 - The visualizer shows a graph at the scale that fits the panel, also after the panel changes size, until you zoom in or out.
 - An instance that you open gets the Magic Layout, unless you loaded, changed or reset the theme.

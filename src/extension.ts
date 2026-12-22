@@ -382,8 +382,19 @@ export async function activate(context: vscode.ExtensionContext) {
 	let shownInstanceFile = "";
 	let themeSetByUser = false;
 	const themeChanges = ["themeText", "themeSelect", "themeClick", "themeValue"];
+	// The first trace shows only what changed; after that the choice of the
+	// user in the projection menu stays.
+	let changesOnlySet = false;
+	function needsChangesOnly(view: { projection: { changesOnly?: boolean | null } }): boolean {
+		if (changesOnlySet || typeof view.projection.changesOnly !== "boolean")
+			return false;
+		changesOnlySet = true;
+		return !view.projection.changesOnly;
+	}
+	let focusVisualizer = false;
 	function openModel(link: string) {
 		instanceOpened = true;
+		focusVisualizer = true;
 		client.sendNotification("OpenModel", link);
 	}
 	function needsMagicLayout(view: { file: string, themeFile: string }): boolean {
@@ -614,8 +625,12 @@ export async function activate(context: vscode.ExtensionContext) {
 		}
 		if (message.method === "showViz" || message.method === "measureTexts")
 			vizGraphId = message.data.id;
+		// The server answers each of these actions with the changed view.
+		if (message.method === "showViz" && needsChangesOnly(message.data)) {
+			client.sendNotification("VizAction", { id: message.data.id, action: "changesOnly", on: true });
+			return;
+		}
 		if (message.method === "showViz" && needsMagicLayout(message.data)) {
-			// The server answers with the view in the new layout.
 			client.sendNotification("VizAction", { id: message.data.id, action: "magicLayout" });
 			return;
 		}
@@ -632,8 +647,13 @@ export async function activate(context: vscode.ExtensionContext) {
 			}
 		}
 		// showViz replaces the whole view, and showGraph the drawing of one pane.
-		if (message.method === "showViz")
+		if (message.method === "showViz") {
 			vizViewMessages = [];
+			// The arrow keys then work at once.
+			if (focusVisualizer)
+				_vizPanel.reveal(_vizPanel.viewColumn, false);
+			focusVisualizer = false;
+		}
 		else if (message.method === "showGraph")
 			vizViewMessages = vizViewMessages.filter(m => m.method !== "showGraph" || m.data.pane !== message.data.pane);
 		vizViewMessages.push(message);

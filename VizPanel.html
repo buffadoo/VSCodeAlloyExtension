@@ -13,6 +13,7 @@
         #toolbar { display: flex; gap: 4px; padding: 4px; background: #eeeeee; border-bottom: 1px solid #c0c0c0;
                    flex: none; align-items: center; }
         #toolbar button, #nav button { font: inherit; }
+        #projectionMenu #changesOnly:not(:first-child) { border-top: 1px solid #c0c0c0; }
         #trace { flex: none; width: 100%; height: 50px; background: #eeeeee; border-bottom: 1px solid #c0c0c0; }
         #panes { display: flex; flex: 1 1 auto; min-height: 0; }
         .pane { flex: 1 1 0; overflow: auto; background: #ffffff; min-width: 0; }
@@ -44,6 +45,21 @@
         #menubar span { padding: 3px 10px; cursor: default; }
         #menubar span:hover { background: #3875d7; color: #ffffff; }
         #main { display: flex; flex: 1 1 auto; min-height: 0; }
+        #states { display: none; flex: none; width: 320px; min-width: 140px; resize: horizontal; overflow: auto;
+                 border-right: 1px solid #c0c0c0; background: #ffffff; font: 12px "Lucida Grande", sans-serif; }
+        #states .state { padding: 5px 10px; border-left: 3px solid transparent; cursor: default; }
+        #states .state.shown { background: #eaf2fd; border-left-color: #3875d7; }
+        #states .state .title { font-weight: bold; padding-bottom: 2px; }
+        #states .state .title .part { font-weight: normal; color: #3875d7; padding-left: 8px; }
+        #states table { border-collapse: collapse; margin-left: 12px; }
+        #states td { padding: 1px 14px 1px 0; vertical-align: top; }
+        #states tr.same td { color: #808080; }
+        #states .removed { color: #b3261e; }
+        #states .added { color: #1b7a34; }
+        #paneTitles { display: none; flex: none; background: #ffffff; border-bottom: 1px solid #e0e0e0;
+                      font: bold 12px "Lucida Grande", sans-serif; color: #3875d7; }
+        #paneTitles span { flex: 1 1 0; padding: 3px 8px; }
+        #paneTitles span + span { border-left: 1px solid #c0c0c0; }
         #right { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
         #views { display: none; flex: 1 1 auto; min-height: 0; }
         #views .text { flex: 1 1 0; overflow: auto; min-width: 0; margin: 0; padding: 4px;
@@ -93,9 +109,11 @@
     <div id="main">
     <div id="themePanel"><div id="themeTree"></div><div id="themeOptions"></div></div>
     <div id="evaluatorPanel"><div id="evaluatorText"></div></div>
+    <div id="states"></div>
     <div id="right">
     <div id="toolbar"></div>
     <canvas id="trace" height="50"></canvas>
+    <div id="paneTitles"></div>
     <div id="panes"></div>
     <div id="views"></div>
     <div id="nav"></div>
@@ -428,7 +446,9 @@
             panesDiv.style.display = viz ? "flex" : "none";
             document.getElementById("views").style.display = viz ? "none" : "flex";
             makePanes(v.panes.length);
+            makePaneTitles(viz ? v.variables : null, v.panes.length);
             v.panes.forEach((graph, i) => showPane(i, graph));
+            makeStates(v.variables);
             makeTypePanels(viz ? v.typePanels : []);
             makeViews(v);
             const open = v.settingsOpen === 1;
@@ -461,12 +481,104 @@
                 const button = document.createElement("button");
                 button.textContent = b.text;
                 button.disabled = !b.enabled;
-                if (b.name === "projection")
+                if (b.name === "projection") {
                     button.id = "projection";
+                    if (view.projection.changesOnly)
+                        button.textContent += ", only what changed";
+                }
                 button.addEventListener("click", () => toolbarClick(b.name, button));
                 toolbar.appendChild(button);
             }
         }
+
+        // The trace on the left: the variables of each state, as TLA+ prints a
+        // trace, with what changed since the state before. The graphs on the
+        // right show the states before and after the step.
+        function textSpan(text, className) {
+            const span = document.createElement("span");
+            span.textContent = text;
+            span.className = className;
+            return span;
+        }
+        function valueCell(variable) {
+            const { values, added, removed } = variable;
+            const cell = document.createElement("td");
+            const isPlain = !variable.isSig && values.length === 1;
+            cell.append(isPlain ? "" : "{");
+            values.forEach((value, i) =>
+                cell.append(i > 0 ? ", " : "", textSpan(value, added.includes(value) ? "added" : "")));
+            cell.append(isPlain ? "" : "}");
+            if (removed.length > 0)
+                cell.append(textSpan("\u00a0\u00a0" + (values.length <= 1 ? "was " : "without ") + removed.join(", "), "removed"));
+            return cell;
+        }
+        function stateDiv(variables, state) {
+            const div = document.createElement("div");
+            div.className = "state";
+            const title = textSpan("State " + state, "title");
+            title.style.display = "block";
+            for (const part of ["before", "after"])
+                if (variables[part] === state)
+                    title.append(textSpan(part, "part"));
+            div.classList.toggle("shown", title.childElementCount > 0);
+            const table = document.createElement("table");
+            for (const variable of variables.states[state]) {
+                const row = table.insertRow();
+                const isChanged = variable.added.length + variable.removed.length > 0;
+                row.className = state > 0 && !isChanged ? "same" : "";
+                row.insertCell().textContent = variable.name;
+                row.append(valueCell(state > 0 ? variable : { ...variable, added: [], removed: [] }));
+            }
+            div.append(title, table);
+            div.addEventListener("click", () => showStep(Math.max(0, state - 1)));
+            return div;
+        }
+        function showStep(before) {
+            sendAction({ action: "showState", state: before });
+        }
+        function makeStates(variables) {
+            const div = document.getElementById("states");
+            div.style.display = variables ? "block" : "none";
+            const scroll = div.scrollTop;
+            div.textContent = "";
+            if (!variables)
+                return;
+            const last = variables.states.length - 1;
+            for (let state = 0; state <= last; state++)
+                div.appendChild(stateDiv(variables, state));
+            const back = document.createElement("div");
+            back.className = "state";
+            back.classList.toggle("shown", variables.before === last);
+            back.append(textSpan("\u21ba Back to state " + variables.loop, "title"));
+            back.addEventListener("click", () => showStep(last));
+            div.appendChild(back);
+            div.scrollTop = scroll;
+            div.children[variables.before].scrollIntoView({ block: "nearest" });
+            div.children[variables.before + 1].scrollIntoView({ block: "nearest" });
+        }
+        // The titles of the graphs of a trace.
+        function makePaneTitles(variables, count) {
+            const div = document.getElementById("paneTitles");
+            div.style.display = variables && count === 2 ? "flex" : "none";
+            if (variables)
+                div.replaceChildren(textSpan("Before: state " + variables.before, ""), textSpan("After: state " + variables.after, ""));
+        }
+        // The arrow keys walk through the steps, and Home and End go to the
+        // first and the last one.
+        window.addEventListener("keydown", ev => {
+            const isInput = ["INPUT", "SELECT", "TEXTAREA"].includes(ev.target.tagName) || ev.target.isContentEditable;
+            if (!view || !view.variables || isInput || ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey)
+                return;
+            const before = view.variables.before, last = view.variables.states.length - 1;
+            const steps = { ArrowUp: before - 1, ArrowLeft: before - 1, ArrowDown: before + 1, ArrowRight: before + 1,
+                            Home: 0, End: last };
+            if (!(ev.key in steps))
+                return;
+            ev.preventDefault();
+            const step = Math.max(0, Math.min(last, steps[ev.key]));
+            if (step !== before)
+                showStep(step);
+        });
 
         // A text area of the Txt or Table view, with the highlighted ranges,
         // given in UTF-16 offsets as JavaScript strings count them.
@@ -1035,6 +1147,18 @@
                 });
                 projectionMenu.appendChild(div);
             });
+            // Hides what is the same in the states shown; null without a trace.
+            const changesOnly = view.projection.changesOnly;
+            if (typeof changesOnly === "boolean") {
+                const div = document.createElement("div");
+                div.id = "changesOnly";
+                div.textContent = (changesOnly ? "☑ " : "☐ ") + "Only what changed";
+                div.addEventListener("click", () => {
+                    hideMenus();
+                    sendAction({ action: "changesOnly", on: !changesOnly });
+                });
+                projectionMenu.appendChild(div);
+            }
             const r = button.getBoundingClientRect();
             projectionMenu.style.left = (r.left + window.scrollX) + "px";
             projectionMenu.style.top = (r.bottom + window.scrollY) + "px";
@@ -1052,6 +1176,7 @@
             } else if (req.method === "showGraph") {
                 if (req.data.id === currentId && panes[req.data.pane]) {
                     panes[req.data.pane].scale = scaleOf(req.data);
+                    view.panes[req.data.pane] = req.data;
                     drawPane(req.data.pane, req.data);
                 }
             } else if (req.method === "exportDialog") {
