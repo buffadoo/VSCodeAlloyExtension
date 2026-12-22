@@ -317,6 +317,30 @@
             run(ctx, graph.commands, 12);
         }
 
+        // A graph that the server made anew is fitted to its pane, and is
+        // drawn when the server sends it at that scale. The server keeps the
+        // scale of a graph that it shows again.
+        function scaleOf(graph) {
+            return graph.commands[0][1];
+        }
+        function showPane(index, graph) {
+            const pane = panes[index];
+            if (vscode && graph.error === undefined && scaleOf(graph) !== pane.scale)
+                fitPane(pane);
+            else
+                drawPane(index, graph);
+        }
+        function fitPane(pane) {
+            pane.isFitted = true;
+            sendEvent(pane, "zoomToFit", 0, 0);
+        }
+        // A pane that changes size is fitted again, unless the user zoomed.
+        const paneSizes = new ResizeObserver(entries => {
+            for (const pane of panes)
+                if (pane.isFitted && entries.some(entry => entry.target === pane.div))
+                    fitPane(pane);
+        });
+
         // The trace overview: the server paints it at a width of 0, and
         // VizGUI centers it with this.getWidth() / 2.
         function traceShift() {
@@ -346,6 +370,7 @@
         function makePanes(count) {
             if (panes.length === count)
                 return;
+            paneSizes.disconnect();
             panesDiv.textContent = "";
             panes = [];
             for (let i = 0; i < count; i++) {
@@ -358,9 +383,10 @@
                 div.appendChild(canvas);
                 div.appendChild(error);
                 panesDiv.appendChild(div);
-                const pane = { index: i, div: div, canvas: canvas, error: error };
+                const pane = { index: i, div: div, canvas: canvas, error: error, scale: undefined, isFitted: false };
                 listen(pane);
                 panes.push(pane);
+                paneSizes.observe(div);
             }
         }
 
@@ -402,7 +428,7 @@
             panesDiv.style.display = viz ? "flex" : "none";
             document.getElementById("views").style.display = viz ? "none" : "flex";
             makePanes(v.panes.length);
-            v.panes.forEach((graph, i) => drawPane(i, graph));
+            v.panes.forEach((graph, i) => showPane(i, graph));
             makeTypePanels(viz ? v.typePanels : []);
             makeViews(v);
             const open = v.settingsOpen === 1;
@@ -1024,8 +1050,10 @@
             } else if (req.method === "showViz") {
                 show(req.data);
             } else if (req.method === "showGraph") {
-                if (req.data.id === currentId)
+                if (req.data.id === currentId && panes[req.data.pane]) {
+                    panes[req.data.pane].scale = scaleOf(req.data);
                     drawPane(req.data.pane, req.data);
+                }
             } else if (req.method === "exportDialog") {
                 openExportDialog(req.data);
             } else if (req.method === "exportDialogDone") {
@@ -1141,6 +1169,7 @@
                     if (currentId !== null && vscode)
                         vscode.postMessage({ method: "exportDialog", data: { id: currentId, pane: popupPane.index } });
                 } else {
+                    popupPane.isFitted = item.dataset.kind === "zoomToFit";
                     sendEvent(popupPane, item.dataset.kind, 0, 0);
                 }
             });

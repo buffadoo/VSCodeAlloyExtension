@@ -1,3 +1,7 @@
+## 0.1.1 (Buffadoo)
+- The visualizer shows a graph at the scale that fits the panel, also after the panel changes size, until you zoom in or out.
+- An instance that you open gets the Magic Layout, unless you loaded, changed or reset the theme.
+
 ## 0.1.0 (Buffadoo)
 - First version by Buffadoo, based on version 0.8.1 of the Alloy extension by Arash Sahebolamri. The version numbers start again at 0.1.0; the versions below are those of the original extension.
 - The extension includes the C++ version of Alloy and runs its language server by default, so Java is no longer needed for editing, running commands and the visualizer.

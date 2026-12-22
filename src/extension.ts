@@ -132,7 +132,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
 	disposable = vscode.commands.registerCommand('alloy.openLatestInstance', () => {
 		if(latestInstanceLink)
-			client.sendNotification("OpenModel", latestInstanceLink);
+			openModel(latestInstanceLink);
 		else
 			// The text of Java Alloy's SimpleGUI.doShowLatest.
 			vscode.window.showWarningMessage("No previous instances are available for viewing.");
@@ -376,6 +376,23 @@ export async function activate(context: vscode.ExtensionContext) {
 	let vizGraphId: number | null = null;
 	let vizModeSetFor: number | null = null;
 
+	// An instance that the user opens gets the Magic Layout, unless the user
+	// loaded, changed or reset the theme.
+	let instanceOpened = false;
+	let shownInstanceFile = "";
+	let themeSetByUser = false;
+	const themeChanges = ["themeText", "themeSelect", "themeClick", "themeValue"];
+	function openModel(link: string) {
+		instanceOpened = true;
+		client.sendNotification("OpenModel", link);
+	}
+	function needsMagicLayout(view: { file: string, themeFile: string }): boolean {
+		const isNewInstance = instanceOpened && view.file !== shownInstanceFile;
+		instanceOpened = false;
+		shownInstanceFile = view.file;
+		return isNewInstance && !themeSetByUser && !view.themeFile;
+	}
+
 	// The Theme menu and the Magic Layout button of Java's VizGUI: the
 	// questions that Java asks with OurDialog, and its file choosers. The
 	// save dialog asks itself whether to replace a file that exists, which
@@ -410,8 +427,10 @@ export async function activate(context: vscode.ExtensionContext) {
 		// Java's doLoad asks for an ".xml instance file".
 		if (data.item === "open") {
 			const uris = await vscode.window.showOpenDialog({ canSelectMany: false, filters: { ".xml instance files": ["xml"] } });
-			if (uris && uris.length > 0)
+			if (uris && uris.length > 0) {
+				instanceOpened = true;
 				client.sendNotification("VizAction", { id: data.id, action: "open", file: uris[0].fsPath });
+			}
 			return;
 		}
 		if (data.item === "close" || data.item === "closeAll") {
@@ -491,7 +510,7 @@ export async function activate(context: vscode.ExtensionContext) {
 			case "load": {
 				// VizGUI.doLoadTheme asks once for each state whose theme
 				// changed since it was last saved.
-				for (let i = 0; i < data.changedStates; i++) {
+				for (let i = 0; themeSetByUser && i < data.changedStates; i++) {
 					const answer = await vscode.window.showWarningMessage(
 						"The current theme has not been saved. Do you want to\ncancel the operation, close the file without saving, or save it and close?",
 						{ modal: true },
@@ -506,8 +525,10 @@ export async function activate(context: vscode.ExtensionContext) {
 					}
 				}
 				const uris = await vscode.window.showOpenDialog({ filters: themeFilters, canSelectMany: false });
-				if (uris && uris.length > 0)
+				if (uris && uris.length > 0) {
+					themeSetByUser = true;
 					client.sendNotification("VizAction", { id: id, action: "loadTheme", file: uris[0].fsPath });
+				}
 				break;
 			}
 			case "save":
@@ -517,12 +538,16 @@ export async function activate(context: vscode.ExtensionContext) {
 				await saveThemeFile(id, "");
 				break;
 			case "reset":
-				if (await yesno("Are you sure you wish to clear all your customizations?", "Yes, clear them", "No, keep them"))
+				if (await yesno("Are you sure you wish to clear all your customizations?", "Yes, clear them", "No, keep them")) {
+					themeSetByUser = true;
 					client.sendNotification("VizAction", { id: id, action: "resetTheme" });
+				}
 				break;
 			case "magic":
-				if (await yesno("This will clear your original customizations. Are you sure?", "Yes, clear them", "No, keep them"))
+				if (await yesno("This will clear your original customizations. Are you sure?", "Yes, clear them", "No, keep them")) {
+					themeSetByUser = false;
 					client.sendNotification("VizAction", { id: id, action: "magicLayout" });
+				}
 				break;
 		}
 	}
@@ -554,6 +579,8 @@ export async function activate(context: vscode.ExtensionContext) {
 						// Java's VizGUI keeps the view in the preferences.
 						if (req.data.action === "mode")
 							context.globalState.update("alloy.vizMode", req.data.mode);
+						if (themeChanges.includes(req.data.action))
+							themeSetByUser = true;
 						client.sendNotification("VizAction", req.data);
 						break;
 					case "themeMenu":
@@ -587,6 +614,11 @@ export async function activate(context: vscode.ExtensionContext) {
 		}
 		if (message.method === "showViz" || message.method === "measureTexts")
 			vizGraphId = message.data.id;
+		if (message.method === "showViz" && needsMagicLayout(message.data)) {
+			// The server answers with the view in the new layout.
+			client.sendNotification("VizAction", { id: message.data.id, action: "magicLayout" });
+			return;
+		}
 		if (message.method === "showViz") {
 			if (message.data.file)
 				_vizPanel.title = "Alloy Visualizer: " + path.basename(message.data.file);
@@ -618,7 +650,7 @@ export async function activate(context: vscode.ExtensionContext) {
 					_webViewPanel!.webview.postMessage(message);
 				break;
 			case "model":
-				client.sendNotification("OpenModel", req.data.link);
+				openModel(req.data.link);
 				latestInstanceLink = req.data.link;
 				break;
 			case "instanceCreated":
