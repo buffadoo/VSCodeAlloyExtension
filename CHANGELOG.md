@@ -1,3 +1,7 @@
+## 0.1.5 (Buffadoo)
+
+- The graph shows the sig of each atom with its parents, as in "Version extends Entity". "Sig and parents of each atom" in the projection menu turns this off.
+
 ## 0.1.4 (Buffadoo)
 
 - The states of a trace list only what changed. What stayed the same is in a closed tree of sigs, atoms and fields.

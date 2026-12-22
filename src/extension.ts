@@ -382,14 +382,22 @@ export async function activate(context: vscode.ExtensionContext) {
 	let shownInstanceFile = "";
 	let themeSetByUser = false;
 	const themeChanges = ["themeText", "themeSelect", "themeClick", "themeValue"];
-	// The first trace shows only what changed; after that the choice of the
-	// user in the projection menu stays.
-	let changesOnlySet = false;
-	function needsChangesOnly(view: { projection: { changesOnly?: boolean | null } }): boolean {
-		if (changesOnlySet || typeof view.projection.changesOnly !== "boolean")
-			return false;
-		changesOnlySet = true;
-		return !view.projection.changesOnly;
+	// The first instance shows the sigs of the atoms, and the first trace only
+	// what changed. After that the choices of the user in the projection menu
+	// stay.
+	let showSigsSet = false, changesOnlySet = false;
+	function firstChoice(projection: { showsSigs?: boolean | null, changesOnly?: boolean | null }): string | null {
+		if (!showSigsSet && typeof projection.showsSigs === "boolean") {
+			showSigsSet = true;
+			if (!projection.showsSigs)
+				return "showSigs";
+		}
+		if (!changesOnlySet && typeof projection.changesOnly === "boolean") {
+			changesOnlySet = true;
+			if (!projection.changesOnly)
+				return "changesOnly";
+		}
+		return null;
 	}
 	let focusVisualizer = false;
 	function openModel(link: string) {
@@ -626,8 +634,9 @@ export async function activate(context: vscode.ExtensionContext) {
 		if (message.method === "showViz" || message.method === "measureTexts")
 			vizGraphId = message.data.id;
 		// The server answers each of these actions with the changed view.
-		if (message.method === "showViz" && needsChangesOnly(message.data)) {
-			client.sendNotification("VizAction", { id: message.data.id, action: "changesOnly", on: true });
+		const choice = message.method === "showViz" ? firstChoice(message.data.projection) : null;
+		if (choice !== null) {
+			client.sendNotification("VizAction", { id: message.data.id, action: choice, on: true });
 			return;
 		}
 		if (message.method === "showViz" && needsMagicLayout(message.data)) {
