@@ -26,7 +26,7 @@ This extension provides rich support for the [Alloy](http://alloytools.org/) spe
 <!-- ![symbol](https://imgur.com/download/1booynh) -->
 ![symbol](https://github.com/s-arash/VSCodeAlloyExtension/raw/master/media_readme/demo-symbol3.gif)
 
-(Syntax highlighting provided by [alloy-vscode](https://marketplace.visualstudio.com/items?itemName=DongyuZhao.alloy-vscode))
+- Syntax highlighting for Alloy 6, also in Alloy code blocks of Markdown files. Uninstall the extension alloy-vscode if you have it: its highlighting replaces this one and does not know the Alloy 6 keywords.
 
 This extension is bundled with a [custom version](https://github.com/s-arash/org.alloytools.alloy/tree/ls) of the Alloy analyzer JAR that implements the Language Server Protocol.
 ## Tips

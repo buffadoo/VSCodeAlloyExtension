@@ -1,0 +1,246 @@
+{
+    "name": "Alloy",
+    "scopeName": "source.alloy",
+    "patterns": [
+        {
+            "include": "#comments"
+        },
+        {
+            "include": "#declarations"
+        },
+        {
+            "include": "#keywords"
+        },
+        {
+            "include": "#names"
+        },
+        {
+            "include": "#numbers"
+        },
+        {
+            "include": "#strings"
+        },
+        {
+            "include": "#operators"
+        }
+    ],
+    "repository": {
+        "comments": {
+            "patterns": [
+                {
+                    "name": "comment.block.alloy",
+                    "begin": "/\\*",
+                    "end": "\\*/"
+                },
+                {
+                    "name": "comment.line.double-slash.alloy",
+                    "match": "//.*$"
+                },
+                {
+                    "name": "comment.line.double-dash.alloy",
+                    "match": "--.*$"
+                }
+            ]
+        },
+        "declarations": {
+            "patterns": [
+                {
+                    "match": "(module|open)\\s+([\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}][\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"]*(?:/[\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}][\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"]*)*)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.control.import.alloy"
+                        },
+                        "2": {
+                            "name": "entity.name.namespace.alloy"
+                        }
+                    }
+                },
+                {
+                    "match": "(sig|enum)\\s+([\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}][\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"]*(?:\\s*,\\s*[\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}][\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"]*)*)",
+                    "captures": {
+                        "1": {
+                            "name": "storage.type.signature.alloy"
+                        },
+                        "2": {
+                            "patterns": [
+                                {
+                                    "name": "entity.name.type.alloy",
+                                    "match": "[\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}][\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"]*"
+                                },
+                                {
+                                    "name": "punctuation.separator.comma.alloy",
+                                    "match": ","
+                                }
+                            ]
+                        }
+                    }
+                },
+                {
+                    "match": "(pred|fun)\\s+(?:([\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}][\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"]*(?:/[\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}][\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"]*)*)\\s*(\\.)\\s*)?([\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}][\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"]*)",
+                    "captures": {
+                        "1": {
+                            "name": "storage.type.function.alloy"
+                        },
+                        "2": {
+                            "name": "entity.name.type.alloy"
+                        },
+                        "3": {
+                            "name": "keyword.operator.join.alloy"
+                        },
+                        "4": {
+                            "name": "entity.name.function.alloy"
+                        }
+                    }
+                },
+                {
+                    "match": "(fact|assert)\\s+([\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}][\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"]*)",
+                    "captures": {
+                        "1": {
+                            "name": "storage.type.constraint.alloy"
+                        },
+                        "2": {
+                            "name": "entity.name.function.alloy"
+                        }
+                    }
+                },
+                {
+                    "match": "(run|check)\\s+([\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}][\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"]*(?:/[\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}][\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"]*)*)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.control.command.alloy"
+                        },
+                        "2": {
+                            "name": "entity.name.function.alloy"
+                        }
+                    }
+                }
+            ]
+        },
+        "keywords": {
+            "patterns": [
+                {
+                    "name": "storage.type.signature.alloy",
+                    "match": "(?:sig|enum)(?![\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"])"
+                },
+                {
+                    "name": "storage.type.function.alloy",
+                    "match": "(?:pred|fun)(?![\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"])"
+                },
+                {
+                    "name": "storage.type.constraint.alloy",
+                    "match": "(?:fact|assert)(?![\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"])"
+                },
+                {
+                    "name": "storage.modifier.alloy",
+                    "match": "(?:abstract|private|var|extends)(?![\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"])"
+                },
+                {
+                    "name": "keyword.control.import.alloy",
+                    "match": "(?:module|open|as)(?![\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"])"
+                },
+                {
+                    "name": "keyword.control.command.alloy",
+                    "match": "(?:run|check|for|but|exactly|expect|steps)(?![\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"])"
+                },
+                {
+                    "name": "keyword.control.temporal.alloy",
+                    "match": "(?:always|after|eventually|until|releases|historically|before|once|since|triggered)(?![\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"])"
+                },
+                {
+                    "name": "keyword.other.quantifier.alloy",
+                    "match": "(?:all|no|some|lone|one|sum|set|seq|disj|let)(?![\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"])"
+                },
+                {
+                    "name": "keyword.other.logical.alloy",
+                    "match": "(?:and|or|not|iff|implies|else|in)(?![\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"])"
+                },
+                {
+                    "name": "constant.language.alloy",
+                    "match": "(?:none|univ|iden)(?![\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"])"
+                },
+                {
+                    "name": "variable.language.this.alloy",
+                    "match": "(?:this)(?![\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"])"
+                },
+                {
+                    "name": "support.type.alloy",
+                    "match": "(?:Int|int|String)(?![\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"])"
+                }
+            ]
+        },
+        "names": {
+            "match": "[\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}][\\p{L}\\p{Nl}\\p{Sc}\\p{Pc}\\p{M}\\p{Nd}\"]*"
+        },
+        "numbers": {
+            "patterns": [
+                {
+                    "name": "constant.numeric.hex.alloy",
+                    "match": "0x(?:[0-9a-fA-F]{2}|_)+(?![0-9a-zA-Z_$\"])"
+                },
+                {
+                    "name": "constant.numeric.binary.alloy",
+                    "match": "0b[01_]+(?![0-9a-zA-Z_$\"])"
+                },
+                {
+                    "name": "constant.numeric.decimal.alloy",
+                    "match": "[0-9][0-9_]*(?![0-9a-zA-Z_$\"])"
+                },
+                {
+                    "name": "invalid.illegal.name.alloy",
+                    "match": "[0-9][0-9a-zA-Z_$\"]*"
+                }
+            ]
+        },
+        "strings": {
+            "name": "string.quoted.double.alloy",
+            "begin": "\"",
+            "end": "\"",
+            "patterns": [
+                {
+                    "name": "constant.character.escape.alloy",
+                    "match": "\\\\."
+                }
+            ]
+        },
+        "operators": {
+            "patterns": [
+                {
+                    "name": "keyword.operator.temporal.alloy",
+                    "match": "['‘’;]"
+                },
+                {
+                    "name": "keyword.operator.logical.alloy",
+                    "match": "<=>|=>|&&|\\|\\||!"
+                },
+                {
+                    "name": "keyword.operator.relational.alloy",
+                    "match": "\\+\\+|->|<:|:>"
+                },
+                {
+                    "name": "keyword.operator.shift.alloy",
+                    "match": "<<|>>>|>>"
+                },
+                {
+                    "name": "keyword.operator.comparison.alloy",
+                    "match": "<=|=<|>=|<|>|="
+                },
+                {
+                    "name": "keyword.operator.join.alloy",
+                    "match": "\\.|::"
+                },
+                {
+                    "name": "keyword.operator.alloy",
+                    "match": "[-+&*^~#@/]"
+                },
+                {
+                    "name": "punctuation.separator.alloy",
+                    "match": "[:|]"
+                },
+                {
+                    "name": "punctuation.separator.comma.alloy",
+                    "match": ","
+                }
+            ]
+        }
+    }
+}

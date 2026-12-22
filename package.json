@@ -31,7 +31,25 @@
                 ],
                 "extensions": [
                     ".als"
-                ]
+                ],
+                "configuration": "./language-configuration.json"
+            }
+        ],
+        "grammars": [
+            {
+                "language": "alloy",
+                "scopeName": "source.alloy",
+                "path": "./syntaxes/alloy.tmLanguage.json"
+            },
+            {
+                "scopeName": "markdown.alloy.codeblock",
+                "path": "./syntaxes/alloy.markdown.tmLanguage.json",
+                "injectTo": [
+                    "text.html.markdown"
+                ],
+                "embeddedLanguages": {
+                    "meta.embedded.block.alloy": "alloy"
+                }
             }
         ],
         "configuration": [
@@ -170,9 +188,6 @@
     },
     "keywords": [
         "Alloy"
-    ],
-    "extensionDependencies": [
-        "DongyuZhao.alloy-vscode"
     ],
     "author": {
         "name": "Arash Sahebolamri"

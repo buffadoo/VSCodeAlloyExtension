@@ -1,3 +1,6 @@
+## Unreleased
+- Added syntax highlighting for Alloy 6, with the temporal keywords. The extension no longer needs the extension alloy-vscode.
+
 ## 0.8.1
 - Updated to work with Alloy 6.3
 
