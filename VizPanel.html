@@ -6,13 +6,26 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Alloy Visualizer</title>
     <style>
+        :root { color-scheme: light; }
         html, body { margin: 0; padding: 0; height: 100%; }
+        ::-webkit-scrollbar { width: 11px; height: 11px; background: #f6f6f6; }
+        ::-webkit-scrollbar-thumb { background: #c4c4c4; }
+        ::-webkit-scrollbar-corner { background: #f6f6f6; }
         body { display: flex; flex-direction: column; background: #ffffff; color: #000000;
                font: 13px "Lucida Grande", "Lucida Sans Unicode", sans-serif; }
         canvas { display: block; }
-        #toolbar { display: flex; gap: 4px; padding: 4px; background: #eeeeee; border-bottom: 1px solid #c0c0c0;
+        #toolbar { display: flex; flex-wrap: wrap; padding: 2px 4px; background: #eeeeee; border-bottom: 1px solid #c0c0c0;
                    flex: none; align-items: center; }
-        #toolbar button, #nav button { font: inherit; }
+        #nav button { font: inherit; }
+        #toolbar button { font: 10px "Lucida Grande", sans-serif; color: #000000; background: none; border: none;
+                          border-radius: 4px; padding: 3px 7px; white-space: nowrap; }
+        #toolbar button img { display: block; margin: 0 auto 1px; width: 24px; height: 24px; }
+        #toolbar button:not(:disabled):hover { background: #dcdcdc; }
+        #toolbar button:not(:disabled):active { background: #c8c8c8; }
+        #toolbar button:disabled { color: #a0a0a0; }
+        #toolbar button:disabled img { opacity: 0.4; filter: grayscale(1); }
+        #toolbar .divider { width: 1px; height: 40px; margin: 0 5px; background: #c0c0c0; }
+        #toolbar #projection { font-size: 13px; background: #ffffff; border: 1px solid #b0b0b0; margin-left: 6px; }
         #projectionMenu #changesOnly:not(:first-child) { border-top: 1px solid #c0c0c0; }
         #trace { flex: none; width: 100%; height: 50px; background: #eeeeee; border-bottom: 1px solid #c0c0c0; }
         #panes { display: flex; flex: 1 1 auto; min-height: 0; }
@@ -24,9 +37,12 @@
         #nav:empty { display: none; }
         #nav .type { display: flex; gap: 2px; align-items: center; }
         #nav select { min-width: 140px; font: inherit; }
-        .menu { position: absolute; display: none; background: #f0f0f0; border: 1px solid #a0a0a0; z-index: 10;
-                font: 12px "Lucida Grande", sans-serif; box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3); }
-        .menu div { padding: 3px 18px; cursor: default; white-space: nowrap; }
+        .menu { position: absolute; display: none; background: #f4f4f4; border: 1px solid #b8b8b8; border-radius: 6px;
+                z-index: 10; padding: 4px 0; font: 13px "Lucida Grande", sans-serif;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); user-select: none; }
+        .menu div { display: flex; align-items: center; padding: 3px 14px; cursor: default; white-space: nowrap; }
+        .menu div img { margin-right: 6px; }
+        .menu div .key { margin-left: auto; padding-left: 28px; color: #808080; }
         #exportDialog { position: fixed; inset: 0; display: none; background: rgba(0, 0, 0, 0.2); z-index: 20;
                         align-items: center; justify-content: center; }
         #exportDialog .box { background: #eeeeee; border: 1px solid #a0a0a0; padding: 10px 14px; min-width: 420px; }
@@ -38,12 +54,13 @@
         #exportMsg { color: #ff0000; }
         #exportDialog .buttons { text-align: right; margin-top: 10px; }
         #exportDialog .buttons button { margin-left: 6px; }
-        .menu div:hover, .menu div.open { background: #3875d7; color: #ffffff; }
-        .menu div.disabled, .menu div.disabled:hover { background: none; color: #a0a0a0; }
+        .menu div.current, .menu div.open { background: #3875d7; color: #ffffff; }
+        .menu div.current .key, .menu div.open .key { color: #ffffff; }
+        .menu div.disabled { background: none; color: #a0a0a0; }
         #menubar { display: flex; flex: none; background: #f6f6f6; border-bottom: 1px solid #c0c0c0;
-                   font: 12px "Lucida Grande", sans-serif; }
+                   font: 13px "Lucida Grande", sans-serif; user-select: none; }
         #menubar span { padding: 3px 10px; cursor: default; }
-        #menubar span:hover, #menubar span.open { background: #3875d7; color: #ffffff; }
+        #menubar span.open { background: #3875d7; color: #ffffff; }
         #main { display: flex; flex: 1 1 auto; min-height: 0; }
         #states { display: none; flex: none; width: 320px; min-width: 140px; resize: horizontal; overflow: auto;
                  border-right: 1px solid #c0c0c0; background: #ffffff; font: 12px "Lucida Grande", sans-serif; }
@@ -52,9 +69,10 @@
         #states .state .title { font-weight: bold; padding-bottom: 2px; }
         #states .state .title .part { font-weight: normal; color: #3875d7; padding-left: 8px; }
         #states .predicates { display: block; padding: 0 0 3px; font: 12px Menlo, monospace; color: #7a3e9d; overflow-wrap: anywhere; }
-        #states table { border-collapse: collapse; margin-left: 12px; }
-        #states td { padding: 1px 14px 1px 0; vertical-align: top; }
-        #states tr.same td { color: #808080; }
+        #states .row { padding: 1px 0; white-space: nowrap; }
+        #states .row .toggle { display: inline-block; width: 14px; color: #606060; }
+        #states .row .value { padding-left: 14px; }
+        #states .row .count { color: #808080; padding-left: 8px; }
         #states .removed { color: #b3261e; }
         #states .added { color: #1b7a34; }
         #paneTitles { display: none; flex: none; background: #ffffff; border-bottom: 1px solid #e0e0e0;
@@ -107,7 +125,7 @@
 </head>
 
 <body>
-    <div id="menubar"><span id="fileMenuButton">File</span><span id="instanceMenuButton">Instance</span><span id="themeMenuButton">Theme</span></div>
+    <div id="menubar"><span id="fileMenuButton">File</span><span id="instanceMenuButton">Instance</span><span id="themeMenuButton">Theme</span><span id="windowMenuButton">Window</span></div>
     <div id="main">
     <div id="themePanel"><div id="themeTree"></div><div id="themeOptions"></div></div>
     <div id="evaluatorPanel"><div id="evaluatorText"></div></div>
@@ -130,7 +148,7 @@
     <div id="instanceMenu" class="menu"></div>
     <div id="fileMenu" class="menu">
         <div data-item="open">Open...</div>
-        <div id="exportToItem">Export To &#x25B8;</div>
+        <div id="exportToItem">Export To<span class="key">&#x25B8;</span></div>
         <div data-item="close">Close</div>
         <div data-item="closeAll">Close All</div>
     </div>
@@ -163,6 +181,8 @@
         <div data-item="saveAs">Save Theme As...</div>
         <div data-item="reset">Reset Theme</div>
     </div>
+
+    <div id="windowMenu" class="menu"></div>
 
     <script>
         // The visualizer of the C++ language server, which keeps the state of
@@ -357,7 +377,7 @@
         // A pane that changes size is fitted again, unless the user zoomed.
         const paneSizes = new ResizeObserver(entries => {
             for (const pane of panes)
-                if (pane.isFitted && entries.some(entry => entry.target === pane.div))
+                if (pane.isFitted && pane.div.clientWidth > 0 && entries.some(entry => entry.target === pane.div))
                     fitPane(pane);
         });
 
@@ -444,6 +464,7 @@
             view = v;
             makeToolbar(v.toolbar);
             makeInstanceMenu(v.instanceMenu);
+            makeWindowMenu(v.windowMenu);
             const viz = v.mode === "viz";
             panesDiv.style.display = viz ? "flex" : "none";
             document.getElementById("views").style.display = viz ? "none" : "flex";
@@ -474,6 +495,52 @@
                 default: sendAction({ action: name });
             }
         }
+        // The images of Java's Alloy.
+        const images = {
+            "24_graph": "data:image/gif;base64,R0lGODlhGAAYANX/AMDAwMfHx7e3t0ItSMrKykYyS4uCjP4yAK+urzwkQL29vT4pRFE9VZSIlXZneX9vf5+YoUc3UlhEW4V4iGZVaTwrSsLCwqecqKuirVxhb3N2jD0zVUpFVnh8k5qUm3uDm2VaccXExTc5ZG5Za7OvtF5IXWdtfktDZFdIYgKG/YsqJ1MmODVDdKehqW4nLiZEhMPDxeAvCQtz37IqKhRkwlFNX6QpHxhasgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAAALAAAAAAYABgAAAbyQIBwSCwaj8ikUqh4OJ4NwtIIWUgYA4Z0SrwMOiaOZMsVesFicvmyYESyaq7CMBpMPHFuyDGAlIsKbgwLD39DExEaYQMKhg0DKB8mNQkjAlwEDgsUCyAZEQwSERhTDwstABMFCyUIASMFjUgwHgkeh7FCBBIgCHkYDBUJDwQEDwMVDKgKKAmbskIhDC8yNBUQEBU0Mi8Mey4xMSsORCQLMikpLw8PL+kyCxgnMwcHNidkCgM3KTIiDQ1EoLvBiIKKeiooqDGwgMUGCRYslNjAYoEBAC0KuHBRgFSRCw8MWBBiwcCDC0NITJhAwpDLlzCLBAEAO7y1vsPDxeAvCXyOswtz32Rymraxt7jV8cFsazSJ42Ob2rIqKsPKzJJrb5WPpRRkwlGh7/hqSYWYu+no6h1OmcjBydG1seDu/BmS+jGS8z6Y8XWu6alqaeKKfFFNX5YnHMCdnM7CwKQpH6WrrGio6vnPyBhasiU1ajMpTPH7/55ERLbJ5MCzsyxfqDMiQXQhJLxfV9HO0fgrAfzh3Vyj6ZeFic3KyueWiKdZU9Won/39/8m9vfzv7ohWX8TQ0OwvAvj+/7GIieh8ZPn3+SWD5CgrWSsjSTQmR1QeLPf3+f6tmMHGxvzq6LK5vcnNzv3082UdJ+89Fa6yssyWldZpWP76+v+4puu/v7ewryqQ7HQxS7C4uLOkq+zo6P/9/czQ0P749jweSHIYGNvOyuUsEP3////9+//9/yH5BAAAAAAALAAAAAAYABgAAAj/AAEIHEiwoMGDCBMqFPigwoSHEhIsNJgBQocIByJInEjwxYEfWnx02MhRoEeQIkmWfAEhAoeMKjk+WJDkwAggMTkWmXAgQ8mCD1xGgFDh58ARHHCEPPDAqIQDXYJoseUgyQCOCSZAOAFBCA0OETpwmDGxAoRCAEYogFClgYAkCpoizATEAZCjcQUm6CCkQc4ZEVQ4qJAgQYUDKiKgfdDFwVa5AotEsMTplIoMGVSc4mQpws5FmjS1mUCwCQROY8ZYqlDBUmpOEGZwGcWAgS4uJB8c8DWG0xEJEo6g9sX0hJraak6oXADBz44OK1ZU2eEHwgIAhRQsWqSAbMEXFRasExC4YkGFFwObjBjRxKj79/ALBgQAOw==",
+            "24_plaintext": "data:image/gif;base64,R0lGODlhGAAYAMQAAMDAwMfHx8rKyouCjL29vVE9VZSIlVhEW2BOZGZVaaqyycLCwsXExcnHybOvtJylwAKG/bi/0qTA4UqX54Ky48PKzBmS+jGS8z6Y8XWu6Vyj6SqQ7AAAAAAAAAAAAAAAACH5BAEAAAAALAAAAAAYABgAAAVxICCOZGmeaJpSl+oCFyS9qBRr9KlRGlTlpMpGQoFQAI5DYcksIE4UywQDwQAIg6w2azhhZoBiBAjo4crVh7K5fJYolIwITlEYttouGYhg+5luJnd4hFx7QAl/f4Elg4V4eocviYpsjCSOj3mSnJ2eeyEAOw==",
+            "24_texttree": "data:image/gif;base64,R0lGODlhGAAYANUAAMDAwMfHx0ItSMrKykYyS4uCjK+urzwkQL29vT4pRJSIlXZneX9vf25ecp+YoUc3UmBOZIV4iGZVaTwrSsLCwk04UKuirZqUmzc5ZG5Za7OptHdsgZylwDNqtXCWyAKG/TgtUbi/0ri0uaTA4aehqT9hnEqX56aou4Ky47y1vsPDxQtz37axt8PKzBRkwlGh74WYux1OmRmS+jGS8z6Y8Vyj6SqQ7AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAAALAAAAAAYABgAAAamQIBwSCwaj8ikcslsIlUiEcVpXAgEGWpREotBWA2CeCxuDJASEAiSQhje8DciaSl1LAAVYqp90QYnVwIkfR8yKxMuIBdhZGNmRS82KB4HGAkObnFwc0UmNAADDAsMnU4vMyEcFQ8VeFQvHx+Iig4NgrgCEmdEqCMwlpiamwamQ5+hEaTGTCapq62vTjWytIu3uVeQRC0jv8GZxHJJAQrmfFrp6utMQQA7",
+            "24_settings_close2": "data:image/gif;base64,R0lGODlhGAAYANUAAMDAwEYySzwkQD4pRFE9VWi3/6jX/0c3UnnB/1yy/4V4iMbl/rPc/rvh/6uirUan/z0zVTuj/1yGvzgeOE6u/1Jkk3dsgVJMbTNqtZWt0UtDZENGb9vy/wKG/TgtUT8zR11egUlZiVWq/EM8X4ySqlVVeGpmhEV5vSaa/4i67cnV5zVDdDqE1Ps+EJTB76TA4UVQfmJrkUJDT8LI2mSt9HKHrry1vmRymrjV8WOb2jMpTPH7/3QhJFyj6SgrWTQmRyH5BAEAAAAALAAAAAAYABgAAAb/QIBwSCRCLsiNcrP6FZ/Dw0vxerlcMQQECpWRBJqMSzO5bblFCM4U0GgGMNoZPfw0GKBA4FJIeOhEOgwpF3oEORQ+gEMQGYUlJQMjLIqLABA1AyUJCSECGIp7SKOkSDoIEj0JIhEnKKEqHAuzCwa2CLgQHroevb4AASo7srO2Bhm4uA/LyxdDwcTFBjV7yczNzzMWpYV6pQEVD85CATMONejp3egV7e3iz8Ic0cfoyQjX48DyxMYG99fgkYtlo0aGWvVqWHsncJ8FPQFqLKCmpwICajx4XGgYMUCHDhUCZAhgYVvECzxatOBRQR/JCx87kIxoMqTKlUieOfAIUuQeJ5M1UKpk6VIFRZETIVp8AHFj0R0zMhhAiCADMmU1mLnkxpVbACFBAAA7",
+            "24_settings_apply2": "data:image/gif;base64,R0lGODlhGAAYANUAAMDAwEYyS/4yAKjX/3nB/8bl/quirUan/8nHyVJkk3dsgVJMbZWt0cE2NNvy/wKG/bi/0snV5/s+EPRULsLI2s1MRHKHrqbN87y1vsFsa/hqSdG1sfH7/3QhJM3KyueWiNWon+h8ZHQxSwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAAALAAAAAAYABgAAAbtQIBwSNQIjh+iclk8CpLM6NCIlFqpT+sS63SCtELEpOsMgYcbCXniOQ8/XcnGGljY74uGU4S/B4YBEQ4FhAUDF2MZBIsHjY0LgBEcg4QDAxAVi4yOB5BCgZSVAxZ1mpydgBQKfQsBrn0BCaifFAYWt7itAbcJvb2zAIGToQMMt5oEnJ7Bkg6UlpbIp8ugGBYMhsXHjL/AgQquuwWkrgkEpB0dC96kDw8JAQwBCqu7Cx0SEh0J1KvuD/N21YOXT58dQAYCuIMnb0E9C/fy7aMWgVy8ceHMHQi3jiIHCgwGZCPAgIEpC46osVrJ6k8QADs=",
+            "24_settings": "data:image/gif;base64,R0lGODlhGAAYAOYAAMDAwMfHx0ItSMrKykYyS4uCjP4yADwkQL29vT4pRFE9VZSIlXZneWi3/39vf6jX/25ecp+YoUc3UlhEW3nB/4bF/nO7/Fyy/2BOZIV4iMbl/pTL/bPc/mZVaaqyyTwrSp3S/004UISJobvh/1xhb2RneEan/2xxhnN2jD0zVTuj/0pFVnh8k3uDm2VacVyGvzc5ZDgeOE6u/7OvtGh7pVJkk3dsgVBxqVJMbZWt0XCWyEtDZFdIYjKb/TRSjUNGb9vy/wKG/TgtUdXq/V1egUlZiVWq/Jecs0M8X4vO/7i/0lVVeGpmhM7t/1FVYoaex0V5vbi0ucnV5zVDdOX4/zqE1JTB73ym2EVQflGN02JrkcLI2j9hnEqX52St9HKHrsgqFIKy4yZEhMPDxeAvCXyOswtz32Rymraxt7jV8TSJ42Ob2pWPpRRkwoWYuzGS83Wu6ZYnHBhasiU1ajMpTPH7/yxfqDMiQXQhJFyj6SsjSVQeLGUdJwAAAAAAAAAAACH5BAEAAAAALAAAAAAYABgAAAf/gACCg4SFhoeIiYqLjI2HCRA2TJNMRJZES0VFWJydH4MCUlRDGiMcDyAbSRUUFg0XMiYqPTCgoqSmqBthFq2vsbO1gqFAGhocpw80MUuuXkZGsrSDBEouEzw8O9sCMQlI4OApPtOCBFtHIiIt7F84MRJnN/NcXFDlAKF1QE2lp2E0dPiCJSMYqC1U+B1DBQJEEgqvYEkTlk/KEDYojpwCUUYLDQuustRTg++cCz1z7qDgoCUGgRg4Grw4gIdPiioUFWSgYyZIGwFuBJRA4eTADSRxDBjA4yMngzlBogo5IYDFCRIHaqQAozTOFIohIiSQY0ZMiBwSJpRYcWANFj5kR8DssTOFmpQjBD4oyDHiiYQEAmhQyPMjQQIfbygKQCjFQ5qNVq7AgdjASJYuBgUdwNDBhYslOEKL/kG69A8YnxypXs269epAADs=",
+            "24_history": "data:image/gif;base64,R0lGODlhGAAYAOYAAMDAwMfHx7e3t0ItSMrKykYyS4uCjK+urzwkQD4pRFE9VZSIlXZneWi3/39vf6jX/25ecp+YoUc3UlhEW3nB/4bF/nO7/Fyy/2BOZIV4iMbl/pTL/bPc/mZVaTwrSsLCwp3S/6ecqE04UISJobvh/6uirVxhb2RneEan/2xxhnN2jFdYaD0zVTuj/0pFVnh8k5qUm2VacVyGv8XExTc5ZDgeOG5Za06u/7OptLOvtGh7pVJkk1BxqZylwFJMbV5IXZWt0XCWyEtDZDRSjUNGbz8zR11egUlZiVWq/EM8X4vO/4ySqlVVeGpmhM7t/4aex0V5vUtQW4i67bi0uZTB76TA4Xym2KehqUVQflGN02JrkUJDTz9hnEqX52St9HKHroKy4yZEhKbN87y1vnyOswtz32Rymraxt1Gh74WYuz6Y8XWu6VFNXyU1arbJ5AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAAALAAAAAAYABgAAAf/gACCBISFhoeCiYkhGD8/E5CRkhM/BgSKAB8iYW0FI0sjZF+jXzqmWh4RmDkJZWUDBE6ysyQkDw9eRxCYMxM0YQghs7QcD0pKPD+XimcZDgkww04kxcfIE8uYBAVL0rXGShTJ2YoCAz1OAxoIFTUW4Bc7NpiJJQNVTvhSD2vWShdYGNATBEOCG1nfjFFoQOEGEQMDAWTwoQFIjYsYLzZAwQJGRAhNZnEAAeJYg5NqPBwYSODHF1q3ji2kAKXAh4EzCnyxmBHjSSjYBk4ZoEOWhpEllVg4yWXewCsFKjgBF67BhRtYsTiIuCAJECBvel680YIGxIETN0wDR+HqDTVqaFioGuiAyYOp/hrCTYkjIgMjFWTw4MGlsGEuwGxkGEOvrpEaCCYoUCCicoECA4oUSfAjAKauFGRwA/VCRYoTJlZEibIFwRRM5nb4GBAjxooVbNi4cLFFgmab9K50wDAcg/HjyDvMBRAIADs=",
+            "24_open": "data:image/gif;base64,R0lGODlhGAAYAOb/AMDAwMfHx0ItSMrKykYyS4uCjP4yADwkQL29vT4pRFE9VZSIlXZneWi3/39vf6jX/25ecp+YoUc3UlhEW3nB/4bF/nO7/Fyy/2BOZIV4iMbl/pTL/bPc/mZVaaqyyTwrSsLCwp3S/6ecqE04UISJobvh/6uirVxhb2RneEan/2xxhnN2jFdYaD0zVTuj/0pFVnh8k5qUm3uDm2VacVyGv8XExcnHyTc5ZG5Za06u/7OptLOvtHdsgVBxqZylwFJMbV5IXZWt0WdtfktDZFdIYjKb/TRSjUNGb9vy/zgtUT8zR9Xq/V1egZecs4ySqmpmhM7t/1FVYkV5vUtQW7i0ucnV5zqE1Ps+EHym2KehqUVQfvRULkJDT4qDlUqX5yZEhKbN87y1vsPDxXyOs7axt7jV8ZWPpfhqSdG1sRmS+jGS8+KKfFFNX87CwLbJ5M3KyueWiNWon8m9veh8ZCWD5AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAAALAAAAAAYABgAAAf/gACCg4SDbWdXiVtxgm+Fj4NzV2txcGcGa3BokJBybYNvcwZXm5yEA2ExDCtvcVsGBqWmAFkTHy03AiAAbZKMswATWlZqdB8mg3G/jzU7CzgJXilFaTcLnAMIIhkdIwISWjQ5LtRfDAE6GQ4DghFAAgQ/KmNYFhYNOdNpXwQTCQkT2AHIoMBDlRIcHmyoQOGCFylGkiSQ8CKKBAaDIkhYgqTEgxAbsPQ48iGBAhYoUJyIIqDAIAQCPHTkgGVIAgFEUKxYoUIliykJsgwaoMDMTCYEYJAgIQOGCiEnWEThIgABIQg8lmgAI4FHE6YwVgjxOUUCEIGCCkzQoCFIAhlOikiE7Rk1yhQlGAmZEOAGCgwCcZs+VWn3RYIuhcQQ8AHlBwYnTXn6tMslAbJTQEiUEaACslOoK6dwUZJgVyEHT3wIkCFXctQXpCVkQDsoxpAnCsCuQMFCgQABOGJYhUTm3wwnMFCwIZAAQwEqwAIoOPBkhgSAGXYAI4TjgEkHJmxsLxSBQYQa4wcFAgA7iibQWcGHA7UFqhXtWSoGtZ65gghxWq6BzrQxCLSRI8EEmIBMwOEsWiIGDEqaBFCog4odRw6sAJBLIsOZADoYAhSLm4oZA6P9fFikiYQkECDZ8ALriASOCR68GHECxgEOhogs4UHV0gQBTEZUSCAwQ5UDCqjc2EQIBAgKS6bCsqSgAwQIHdgCGBEhRR8ZJiyU+OAhBCQ8X8hA4ODDDocJAzNwMCNGhgUXJQhJAaMCQgQdNWrQsHNgwcAHB1J0NkGIC4QDXWrgwHFDtY48EAoNTBDB1OwzCn7EiBHkxw0tNHTYUXTgAUEMUMyQuMQByhrmP3Bop/Gdh0MVwQIXdCBBIguEIHBihO8d3U6eMpgJzjgwjM4PBfE195xq9vkAwSMFZaLAFHRQIQIczfHmm32KQIDUSVXE8MkBN0DoHHSr5aFIGRDsVFAFckxxQBDySRidDyRyMAJ6AwHBhRwRgIdDDTpEcMABSQBhHUSe/CUEHD/UYIsCEIiwAB9ACRCBA3IIwQFgIzQBFEFJOGBaBTMYsWVBGUyQQRFjDhQQADs=",
+            "24_save": "data:image/gif;base64,R0lGODlhGAAYAOYAAMDAwMfHx0ItSMrKykYyS4uCjP4yADwkQL29vT4pRFE9VWi3/39vf6jX/25ecp+YoUc3UlhEW3nB/4bF/nO7/Fyy/8bl/pTL/bPc/mZVaTwrSp3S/004UISJobvh/1xhb2RneEan/2xxhnN2jFdYaD0zVTuj/0pFVnh8k5qUm3uDm2VaccXExcnHyTc5ZDgeOG5Za06u/1Jkk3dsgWdtfktDZDKb/TRSjTgtUT8zR11egVWq/IsqJ5ecs4vO/4ySqlVVeGpmhM7t/1FVYktQWyaa/7i0uTVDdOX4/0VQflGN02JrkUJDT24nLoqDlUqX56aou8gqFCZEhMPDxeAvCWRymoWYuzGS81FNX5YnHKQpH3QhJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAAAALAAAAAAYABgAAAf/gACCg4SFhoeIiYYOGTCMGZCRkDAwK5YMhQmWCQ5OKCNVVUtLMjIuTVo8AoUEPT0EUEhCHg0bPhILFTdZBlQErD8/Aj2ztRO4FTE3W1Fav4QCwcNCGBsXExQLOyFJBzkJz4PRwj0WDdfIISY3BB8n4YLRHQJWHtYSFBXbNuzu8AACOsyzggFdLnVFpBAg8a5QwIHn8CUzYSPhwobQBAqooQMIkCQgjxyRggPCEIziVHRYEeHECQUwOcjkAOHEECb/BKjYufOTCBE0QHz4QGIIEZwOewYhwXQIFiwuTxCZihQaChUoILw4wJVriRIHIFDNieIThK5cEzy54oIAkRNVPsWVHXEWrYYnRY64ZZIj5wizaA/czZsDbl+Hf0XU7apByZUjOZjw/ZcApgIBgQ/gwJEgQY5vqxSJHk26NOlAADs=",
+            "cb0": "data:image/gif;base64,R0lGODlhEAAUAMZXAAAAAAEBAQUFBQgICAkJCRYWFhwcHCAgICEhISIiIiQkJCUlJSYmJicnJygoKCkpKSwsLC4uLjMzMzQ0NDU1NTY2Njc3Nzk5OU9PT1BQUFlZWVpaWl1dXWBgYGFhYWZmZmpqanNzc3R0dHt7e319fX9/f4CAgIKCgoqKiouLi4yMjI+Pj5WVlZqamp+fn6KioqWlpaampqqqqq2tra6urrCwsLKysrW1tba2tre3t8XFxcbGxsfHx8jIyM/Pz9LS0tPT09XV1dbW1tnZ2dra2tvb29zc3N7e3t/f3+Dg4OHh4ePj4+Tk5OXl5ebm5ufn5+jo6Onp6erq6u7u7vHx8fLy8vX19f///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////yH5BAEKAH8ALAAAAAAQABQAAAedgH+Cg4SFhoeIiYqLGxESFBMUkhQQAQGDJ0FVVpydnUkfghhGUFGmp6gZghpKTU6uTrGyThqCHEdMubq7ShyCHkXBwsPBHYIgQELKy8w/IIIhREbT1NVDIoIlSUu73UgmgiquT+Tl5K8rgixPUVLm5O1PLYIpUlP3+PlSKIIjPlRVAgoU6IOEIBsdKDxowMABAwUKHlToYGORRUWBAAA7",
+            "cb1": "data:image/gif;base64,R0lGODlhEAAUAOfFAAAAAAAABAABAQEBAQAEBwAGBwUFBQAHCwgICAkJCQAAYgIOEgAAZQAAbwAAcgAAcwAAdAQSFg8PDwYXGgQXIAcZHxYWFgkeIyAgICEhISIiIhQpKQAdpQAfpxYrKyUlJSYmJhctLScnJxAvOxguLhkvLwsyRxkxMRM0PhQ2RBA3SiI7OxU+TyM9PTY2NiQ+Pjc3Nzk5OSJCYABJuRZOcC5OVABVvy9LfABXvy1JlABhxh1figBkxzBjeiRnjwVuzAVvzEtpaQ150w161U5sqBaG3ReI3jaEskiAmUeEojCKxkCIqGKAgEOKqSSS5SSU6i+S1zCS10aRqS2V4oCAgCqa7y+a44KCglyRqC2e9Tic5Dmd5Duf5WeR1HmVlTyk7UOj4z2l7Vygx12iy0+o40ir7kes8Ems8Eit8Fur3maqzkqx+GKr10uz/Fqz4WCw4p+fn6Kiomi042u141i6/Vi6/mm26Fi7/qWlpWu35Vq8/WS93ZWtrlu+/l3HylzIyqioqHO55FzB/qqqql3D/nq64XK96XW96Ha96K2tra6urnq/6X2/5rCwsH+/5mfH/n/A6IDA6KK4uGnI/mrI/oHB6GrL/mzK/mvL/rW1tWrO/ra2tre3t4vH6W3V/o/K6o/K65HL6pLL65XM7HjY/nnZ/nrZ/nzY/nra/nza/n3d/sbGxsfHx3/j/sjIyHzo/rnY747t/o/u/o/y/pHy/pLz/pP0/pb0/pX1/sni9Mnj9Mnj9crj9dji4qT+/qb+/qn+/qr+/qv+/qz+/q7+/v///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////yH5BAEKAP8ALAAAAAAQABQAAAj+AP8JHEiwoMGDCBNuAOAl4UAmAFYMvMGgAQQHDx5AeKAggAA+Aol0gcWL165cvHTlqgFARg6BHNJ0EiVqVKhPoLAAmMCmg8AZcxxBYhSpUqVCFwAgCTRDII43SSpEUHNoUQ8AKBDlsSGQBxk5IwCkMDSmQAExdsjoEPjDyhYlBwDsMAGABhctU4AIFBLGDBofAAgAoACmzJkvQwQWaVNHDx0VAAAc6XOnzhojAp0ImmQJk5sFLDBRuvSI0BOBVTSROqWqlJQ9qlCZSuUpi8AorWbdqnULly1ZtWjFegVF4JI/voINIyaMGDBgxH75aSJQUpAWJ0iEKBHCg4cTL4IGSHJIvnxAADs=",
+            "menu0": "data:image/gif;base64,R0lGODlhDQAPAIAAAP///////yH5BAEKAAEALAAAAAANAA8AAAIMjI+py+0Po5y02psKADs=",
+            "menu1": "data:image/gif;base64,R0lGODlhDQAPAIQbAAAAAAEBAQMDAwQEBAUFBQsLCw4ODhISEhQUFBgYGCMjIycnJykpKSsrKy0tLTMzMzQ0NDw8PEFBQUVFRVBQUFZWVldXV3Jycnd3d319fY2Njf///////////////////yH5BAEKAB8ALAAAAAANAA8AAAU24CeOZGmKCnCSwLOKQPB+ExDNwDEnKokYowqgUVoAHKLB4EQAUBgAyckCEOReDkDvVYDMvuAQADs="
+        };
+        function imageOf(name) {
+            const image = document.createElement("img");
+            image.src = images[name];
+            image.draggable = false;
+            return image;
+        }
+        // The image and the tool tip of each button of the toolbar of VizGUI.
+        const toolbarButtons = {
+            viz: ["24_graph", "Show Visualization"],
+            txt: ["24_plaintext", "Show the textual output for the Graph"],
+            table: ["24_plaintext", "Show the table output for the Graph"],
+            tree: ["24_texttree", "Show Tree"],
+            closeTheme: ["24_settings_close2", "Close the theme customization panel"],
+            applyTheme: ["24_settings_apply2", "Apply the changes to the current theme"],
+            openTheme: ["24_settings", "Open the theme customization panel"],
+            magicLayout: ["24_settings_apply2", "Automatic theme customization (will reset current theme)"],
+            openEvaluator: ["24_settings", "Open the evaluator"],
+            closeEvaluator: ["24_settings_close2", "Close the evaluator"],
+            next: ["24_history", "Show a new solution"],
+            config: ["24_history", "Show a new configuration"],
+            path: ["24_history", "Show a new trace"],
+            init: ["24_history", "Show a new initial state"],
+            fork: ["24_history", "Show a new fork"],
+            navLeft: ["24_history", "Show the previous state"],
+            navRight: ["24_history", "Show the next state"],
+            loadTheme: ["24_open", "Load the theme customization from a theme file"],
+            saveTheme: ["24_save", "Save the current theme customization"],
+            saveThemeAs: ["24_save", "Save the current theme customization as a new theme file"],
+            resetTheme: ["24_settings_close2", "Reset the theme customization"]
+        };
         function makeToolbar(buttons) {
             const toolbar = document.getElementById("toolbar");
             toolbar.textContent = "";
@@ -488,8 +555,18 @@
                     if (view.projection.changesOnly)
                         button.textContent += ", only what changed";
                 }
+                if (b.name in toolbarButtons) {
+                    const [image, tip] = toolbarButtons[b.name];
+                    button.prepend(imageOf(image));
+                    button.title = tip;
+                }
                 button.addEventListener("click", () => toolbarClick(b.name, button));
                 toolbar.appendChild(button);
+                if (b.name === "tree") {
+                    const divider = document.createElement("div");
+                    divider.className = "divider";
+                    toolbar.appendChild(divider);
+                }
             }
         }
 
@@ -504,7 +581,7 @@
         }
         function valueCell(variable) {
             const { values, added, removed } = variable;
-            const cell = document.createElement("td");
+            const cell = textSpan("", "value");
             const isPlain = !variable.isSig && values.length === 1;
             cell.append(isPlain ? "" : "{");
             values.forEach((value, i) =>
@@ -514,26 +591,90 @@
                 cell.append(textSpan("\u00a0\u00a0" + (values.length <= 1 ? "was " : "without ") + removed.join(", "), "removed"));
             return cell;
         }
+        // The parts of the trees that the user opened or closed, by path.
+        const openedParts = new Map();
+        // A trace with at most this many variables is shown open.
+        const smallTrace = 12;
+        const isChanged = variable => variable.added.length + variable.removed.length > 0;
+        function treeRow(depth, text) {
+            const row = document.createElement("div");
+            row.className = "row";
+            row.style.paddingLeft = depth * 14 + "px";
+            row.append(textSpan("", "toggle"), text);
+            return row;
+        }
+        // A row that opens and closes the rows made by addRows.
+        function foldedRows(path, depth, text, count, isOpenAtFirst, addRows) {
+            const part = document.createElement("div"), row = treeRow(depth, text), rows = document.createElement("div");
+            row.append(textSpan(String(count), "count"));
+            const update = () => {
+                const isOpen = openedParts.get(path) ?? isOpenAtFirst;
+                row.firstChild.textContent = isOpen ? "\u25be" : "\u25b8";
+                rows.replaceChildren(...(isOpen ? addRows() : []));
+            };
+            row.addEventListener("click", ev => {
+                ev.stopPropagation();
+                openedParts.set(path, !(openedParts.get(path) ?? isOpenAtFirst));
+                update();
+            });
+            update();
+            part.append(row, rows);
+            return part;
+        }
+        function variableRow(variable, depth, text) {
+            const row = treeRow(depth, text);
+            row.append(valueCell(variable));
+            return row;
+        }
+        // The sigs, in each sig its atoms, and in each atom its fields.
+        function variableTree(variables, path, depth, isOpen) {
+            const grouped = (list, part) => Map.groupBy(list, variable => variable[part]);
+            const sigs = variables.filter(v => v.isSig).map(v => variableRow(v, depth, v.name));
+            const atomRows = (atom, fields, sigPath) => foldedRows(sigPath + "/" + atom, depth + 1, atom, fields.length, isOpen,
+                () => fields.map(v => variableRow(v, depth + 2, v.field)));
+            const trees = [...grouped(variables.filter(v => !v.isSig), "sig")].map(([sig, fields]) => {
+                const atoms = grouped(fields, "atom"), sigPath = path + "/" + sig;
+                // An atom with the name of its sig is the only one.
+                if (atoms.has(sig))
+                    return foldedRows(sigPath, depth, sig, fields.length, isOpen,
+                        () => fields.map(v => variableRow(v, depth + 1, v.field)));
+                return foldedRows(sigPath, depth, sig, atoms.size, isOpen,
+                    () => [...atoms].map(([atom, ofAtom]) => atomRows(atom, ofAtom, sigPath)));
+            });
+            return [...sigs, ...trees];
+        }
+        // What changed in a state, by atom, and below it what stayed the same,
+        // closed. The first state has everything in the closed part.
+        function stateRows(variables, state) {
+            const all = variables.states[state].map(v => state > 0 ? v : { ...v, added: [], removed: [] });
+            const changed = all.filter(isChanged), same = all.filter(v => !isChanged(v));
+            const rows = changed.filter(v => v.isSig).map(v => variableRow(v, 0, v.name));
+            for (const [atom, fields] of Map.groupBy(changed.filter(v => !v.isSig), v => v.atom))
+                rows.push(treeRow(0, atom), ...fields.map(v => variableRow(v, 1, v.field)));
+            const isSmall = all.length <= smallTrace;
+            if (same.length > 0)
+                rows.push(foldedRows("state" + state, 0, state > 0 ? "Unchanged" : "Values", same.length, isSmall && state === 0,
+                    () => variableTree(same, "state" + state, 1, isSmall)));
+            return rows;
+        }
         function stateDiv(variables, state) {
             const div = document.createElement("div");
             div.className = "state";
             const title = textSpan("State " + state, "title");
             title.style.display = "block";
-            for (const part of ["before", "after"])
+            const parts = isStepWithoutChange(variables) ? [] : ["before", "after"];
+            for (const part of parts)
                 if (variables[part] === state)
                     title.append(textSpan(part, "part"));
-            div.classList.toggle("shown", title.childElementCount > 0);
-            const table = document.createElement("table");
-            for (const variable of variables.states[state]) {
-                const row = table.insertRow();
-                const isChanged = variable.added.length + variable.removed.length > 0;
-                row.className = state > 0 && !isChanged ? "same" : "";
-                row.insertCell().textContent = variable.name;
-                row.append(valueCell(state > 0 ? variable : { ...variable, added: [], removed: [] }));
-            }
-            div.append(title, ...predicatesOf(variables, state - 1), table);
+            div.classList.toggle("shown", [variables.before, variables.after].includes(state));
+            div.append(title, ...predicatesOf(variables, state - 1), ...stateRows(variables, state));
             div.addEventListener("click", () => showStep(Math.max(0, state - 1)));
             return div;
+        }
+        // Whether the states before and after the step are the same.
+        function isStepWithoutChange(variables) {
+            const { before, after, states } = variables;
+            return before === after || (after === before + 1 && !states[after].some(isChanged));
         }
         // The predicates of the model that hold for the step from the state, as
         // TLA+ names the action of each step.
@@ -557,7 +698,7 @@
             const back = document.createElement("div");
             back.className = "state";
             back.classList.toggle("shown", variables.before === last);
-            back.append(textSpan("\u21ba Back to state " + variables.loop, "title"), ...predicatesOf(variables, last));
+            back.append(textSpan("\u21ba " + (last === 0 ? "Nothing changes in this trace" : "Back to state " + variables.loop), "title"), ...predicatesOf(variables, last));
             back.addEventListener("click", () => showStep(last));
             div.appendChild(back);
             div.scrollTop = scroll;
@@ -568,10 +709,16 @@
         function makePaneTitles(variables, count) {
             const div = document.getElementById("paneTitles");
             div.style.display = variables && count === 2 ? "flex" : "none";
-            if (variables)
-                div.replaceChildren(textSpan("Before: state " + variables.before, ""), textSpan("After: state " + variables.after, ""));
-            if (variables)
-                div.lastChild.append(...predicatesOf(variables, variables.before));
+            const isOne = Boolean(variables) && count === 2 && isStepWithoutChange(variables);
+            // The second graph is hidden when it is the same as the first.
+            if (panes.length === 2)
+                panes[1].div.style.display = isOne ? "none" : "";
+            if (!variables)
+                return;
+            const { before, after } = variables;
+            div.replaceChildren(...(isOne ? [textSpan("State " + before + ": nothing changes in this step", "")] :
+                [textSpan("Before: state " + before, ""), textSpan("After: state " + after, "")]));
+            div.lastChild.append(...predicatesOf(variables, before));
         }
         // The arrow keys walk through the steps, and Home and End go to the
         // first and the last one.
@@ -888,6 +1035,26 @@
         const instanceMenu = document.getElementById("instanceMenu");
         const instanceKeys = { next: "n", config: "c", path: "t", init: "i", fork: "f", navLeft: "ArrowLeft", navRight: "ArrowRight" };
         let instanceItems = [];
+        // The keys of the items, as macOS or the other systems write them.
+        const isMac = navigator.platform.startsWith("Mac");
+        function addKey(row, key) {
+            const names = { ArrowLeft: "\u2190", ArrowRight: "\u2192" };
+            row.append(textSpan((isMac ? "\u2318" : "Ctrl+") + (names[key] || key.toUpperCase()), "key"));
+        }
+        // The Window menu of VizGUI: the instances that are loaded, with a
+        // mark at the one that is shown.
+        const windowMenu = document.getElementById("windowMenu");
+        function makeWindowMenu(items) {
+            windowMenu.replaceChildren(...(items || []).map(item => {
+                const row = document.createElement("div");
+                row.append(imageOf(item.on ? "menu1" : "menu0"), item.text);
+                row.addEventListener("click", () => {
+                    hideMenus();
+                    sendAction({ action: "loadInstance", file: item.file });
+                });
+                return row;
+            }));
+        }
         function makeInstanceMenu(items) {
             instanceItems = items || [];
             instanceMenu.textContent = "";
@@ -896,6 +1063,7 @@
                     continue;
                 const row = document.createElement("div");
                 row.textContent = item.text;
+                addKey(row, instanceKeys[item.name]);
                 if (!item.enabled)
                     row.className = "disabled";
                 row.addEventListener("click", () => {
@@ -924,17 +1092,6 @@
         // File > Export To: the extension chooses the file and asks the
         // server for the export.
         const fileMenu = document.getElementById("fileMenu"), exportMenu = document.getElementById("exportMenu");
-        // Export To opens its menu when the mouse is on it, and the other items
-        // of the File menu close it.
-        for (const item of fileMenu.children)
-            item.addEventListener("mouseenter", () => {
-                const isExportTo = item.id === "exportToItem";
-                item.classList.toggle("open", isExportTo);
-                if (isExportTo)
-                    return showMenu(exportMenu, item.getBoundingClientRect().right, item.getBoundingClientRect().top);
-                exportMenu.style.display = "none";
-                document.getElementById("exportToItem").classList.remove("open");
-            });
         // File > Open..., Close and Close All of Java's VizGUI.
         for (const item of fileMenu.querySelectorAll("[data-item]"))
             item.addEventListener("click", () => {
@@ -1137,7 +1294,7 @@
             projectionMenu.textContent = "";
             view.projection.items.forEach((item, i) => {
                 const div = document.createElement("div");
-                div.textContent = (item.on ? "☑ " : "☐ ") + item.name;
+                div.append(imageOf(item.on ? "cb1" : "cb0"), item.name);
                 div.addEventListener("click", () => {
                     hideMenus();
                     sendAction({ action: "projection", index: i });
@@ -1149,7 +1306,7 @@
             if (typeof changesOnly === "boolean") {
                 const div = document.createElement("div");
                 div.id = "changesOnly";
-                div.textContent = (changesOnly ? "☑ " : "☐ ") + "Only what changed";
+                div.append(imageOf(changesOnly ? "cb1" : "cb0"), "Only what changed");
                 div.addEventListener("click", () => {
                     hideMenus();
                     sendAction({ action: "changesOnly", on: !changesOnly });
@@ -1157,7 +1314,8 @@
                 projectionMenu.appendChild(div);
             }
             const r = button.getBoundingClientRect();
-            showMenu(projectionMenu, r.left, r.bottom);
+            // Java shows it at (10, 10) of the button.
+            showMenu(projectionMenu, r.left + 10, r.top + 10);
         }
 
         window.addEventListener("message", event => {
@@ -1275,8 +1433,8 @@
         function hideMenus() {
             for (const menu of document.querySelectorAll(".menu"))
                 menu.style.display = "none";
-            for (const item of document.querySelectorAll("#menubar .open, .menu .open"))
-                item.classList.remove("open");
+            for (const item of document.querySelectorAll("#menubar .open, .menu .open, .menu .current"))
+                item.classList.remove("open", "current");
         }
         // Shows a menu at a point of the window, moved to the left when it does
         // not fit.
@@ -1307,10 +1465,92 @@
                     openBarMenu(button);
             });
         }
-        window.addEventListener("keydown", ev => {
-            if (ev.key === "Escape")
-                hideMenus();
+        // The item that the mouse or the arrow keys are on. Export To shows its
+        // menu, and the other items of the File menu hide it.
+        const exportToItem = document.getElementById("exportToItem");
+        function setCurrentItem(item) {
+            for (const other of document.querySelectorAll(".menu .current"))
+                other.classList.remove("current");
+            if (item && !item.classList.contains("disabled"))
+                item.classList.add("current");
+            if (!item || item.parentElement !== fileMenu)
+                return;
+            const isExportTo = item === exportToItem;
+            exportToItem.classList.toggle("open", isExportTo);
+            if (isExportTo)
+                showMenu(exportMenu, item.getBoundingClientRect().right, item.getBoundingClientRect().top - 5);
+            else
+                exportMenu.style.display = "none";
+        }
+        for (const menu of document.querySelectorAll(".menu")) {
+            menu.addEventListener("mouseover", ev => setCurrentItem(ev.target.closest(".menu > div")));
+            menu.addEventListener("mouseleave", () => setCurrentItem(null));
+        }
+        // An item is also chosen by pressing on the menu bar and releasing on
+        // the item.
+        let isPressedOnBar = false;
+        window.addEventListener("mousedown", ev => isPressedOnBar = ev.target.closest("#menubar span") !== null, true);
+        window.addEventListener("mouseup", ev => {
+            const item = ev.target.closest && ev.target.closest(".menu > div");
+            if (isPressedOnBar && item && item !== exportToItem)
+                item.click();
+            isPressedOnBar = false;
         });
+        // The keys of an open menu, which the graph and the trace do not get.
+        function moveInMenu(menu, step) {
+            const items = [...menu.children].filter(item => !item.classList.contains("disabled"));
+            if (items.length === 0)
+                return;
+            const at = items.findIndex(item => item.classList.contains("current"));
+            setCurrentItem(items[at < 0 ? (step > 0 ? 0 : items.length - 1) : (at + step + items.length) % items.length]);
+        }
+        function moveInBar(step) {
+            const buttons = [...document.querySelectorAll("#menubar span")];
+            const at = buttons.findIndex(button => button.classList.contains("open"));
+            if (at >= 0)
+                openBarMenu(buttons[(at + step + buttons.length) % buttons.length]);
+        }
+        const isShown = menu => menu.style.display === "block";
+        function enterExportMenu() {
+            setCurrentItem(exportToItem);
+            exportToItem.classList.remove("current");
+            exportMenu.firstElementChild.classList.add("current");
+        }
+        function leaveExportMenu() {
+            exportMenu.style.display = "none";
+            exportToItem.classList.remove("open");
+            for (const item of exportMenu.children)
+                item.classList.remove("current");
+            exportToItem.classList.add("current");
+        }
+        function chooseCurrentItem() {
+            const item = document.querySelector(".menu .current");
+            if (item === exportToItem)
+                enterExportMenu();
+            else if (item)
+                item.click();
+        }
+        window.addEventListener("keydown", ev => {
+            const shown = [...document.querySelectorAll(".menu")].filter(isShown);
+            if (shown.length === 0 || ev.ctrlKey || ev.metaKey)
+                return;
+            const isInExport = exportMenu.querySelector(".current") !== null;
+            const menu = isInExport ? exportMenu : shown.find(m => m !== exportMenu);
+            const isOnExportTo = exportToItem.classList.contains("current");
+            const keys = {
+                Escape: hideMenus,
+                ArrowDown: () => moveInMenu(menu, 1),
+                ArrowUp: () => moveInMenu(menu, -1),
+                ArrowRight: () => isOnExportTo ? enterExportMenu() : moveInBar(1),
+                ArrowLeft: () => isInExport ? leaveExportMenu() : moveInBar(-1),
+                Enter: chooseCurrentItem
+            };
+            if (!(ev.key in keys))
+                return;
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            keys[ev.key]();
+        }, true);
         window.addEventListener("blur", hideMenus);
         for (const item of popup.children)
             item.addEventListener("click", () => {

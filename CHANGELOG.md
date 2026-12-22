@@ -1,3 +1,9 @@
+## 0.1.4 (Buffadoo)
+
+- The states of a trace list only what changed. What stayed the same is in a closed tree of sigs, atoms and fields.
+- When nothing changes in a step, the visualizer shows the whole instance once.
+- The toolbar and the menus of the visualizer look and work as in Java's Alloy: images, tool tips, keys, the Window menu with the open instances, and the arrow keys in a menu.
+
 ## 0.1.3 (Buffadoo)
 - The menus of the visualizer work as a menu bar: only one is open at a time, a second click or Escape closes it, and moving the mouse goes to the next menu. Export To opens when the mouse is on it.
 

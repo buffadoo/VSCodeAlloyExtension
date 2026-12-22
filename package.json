@@ -2,7 +2,7 @@
     "name": "alloy",
     "displayName": "Alloy (Buffadoo)",
     "description": "support for the Alloy modelling language",
-    "version": "0.1.3",
+    "version": "0.1.4",
     "publisher": "Buffadoo",
     "repository": {
         "type": "git",
