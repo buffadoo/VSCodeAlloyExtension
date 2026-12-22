@@ -68,7 +68,14 @@
         #states .state.shown { background: #eaf2fd; border-left-color: #3875d7; }
         #states .state .title { font-weight: bold; padding-bottom: 2px; }
         #states .state .title .part { font-weight: normal; color: #3875d7; padding-left: 8px; }
-        #states .predicates { display: block; padding: 0 0 3px; font: 12px Menlo, monospace; color: #7a3e9d; overflow-wrap: anywhere; }
+        .predicate { display: inline-block; margin: 1px 6px 1px 0; padding: 2px 9px; border-radius: 9px; background: #7a3e9d;
+                     color: #ffffff; font: bold 13px Menlo, monospace; overflow-wrap: anywhere; }
+        #states .predicates { padding: 0 0 5px; }
+        #states .predicates::before { content: "\2193"; color: #7a3e9d; font: bold 15px "Lucida Grande", sans-serif; margin-right: 6px; }
+        #stepPredicates { flex: none; padding: 6px 8px; background: #f3eaf8; border-bottom: 1px solid #d9c3e6;
+                          font: bold 13px "Lucida Grande", sans-serif; color: #7a3e9d; }
+        #stepPredicates:empty { display: none; }
+        #stepPredicates .predicate { font-size: 16px; padding: 3px 12px; margin-left: 8px; margin-right: 0; border-radius: 12px; }
         #states .row { padding: 1px 0; white-space: nowrap; }
         #states .row .toggle { display: inline-block; width: 14px; color: #606060; }
         #states .row .value { padding-left: 14px; }
@@ -79,7 +86,6 @@
                       font: bold 12px "Lucida Grande", sans-serif; color: #3875d7; }
         #paneTitles > span { flex: 1 1 0; padding: 3px 8px; }
         #paneTitles > span + span { border-left: 1px solid #c0c0c0; }
-        #paneTitles .predicates { font: 12px Menlo, monospace; color: #7a3e9d; padding-left: 12px; }
         #right { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
         #views { display: none; flex: 1 1 auto; min-height: 0; }
         #views .text { flex: 1 1 0; overflow: auto; min-width: 0; margin: 0; padding: 4px;
@@ -133,6 +139,7 @@
     <div id="right">
     <div id="toolbar"></div>
     <canvas id="trace" height="50"></canvas>
+    <div id="stepPredicates"></div>
     <div id="paneTitles"></div>
     <div id="panes"></div>
     <div id="views"></div>
@@ -667,7 +674,7 @@
                 if (variables[part] === state)
                     title.append(textSpan(part, "part"));
             div.classList.toggle("shown", [variables.before, variables.after].includes(state));
-            div.append(title, ...predicatesOf(variables, state - 1), ...stateRows(variables, state));
+            div.append(...stepRow(variables, state - 1), title, ...stateRows(variables, state));
             div.addEventListener("click", () => showStep(Math.max(0, state - 1)));
             return div;
         }
@@ -680,7 +687,17 @@
         // TLA+ names the action of each step.
         function predicatesOf(variables, before) {
             const texts = before < 0 ? [] : variables.predicates[before];
-            return texts.length > 0 ? [textSpan(texts.join("  "), "predicates")] : [];
+            return texts.map(text => textSpan(text, "predicate"));
+        }
+        // The predicates of the step to a state, above the state.
+        function stepRow(variables, before) {
+            const predicates = predicatesOf(variables, before);
+            if (predicates.length === 0)
+                return [];
+            const row = document.createElement("div");
+            row.className = "predicates";
+            row.append(...predicates);
+            return [row];
         }
         function showStep(before) {
             sendAction({ action: "showState", state: before });
@@ -698,7 +715,7 @@
             const back = document.createElement("div");
             back.className = "state";
             back.classList.toggle("shown", variables.before === last);
-            back.append(textSpan("\u21ba " + (last === 0 ? "Nothing changes in this trace" : "Back to state " + variables.loop), "title"), ...predicatesOf(variables, last));
+            back.append(...stepRow(variables, last), textSpan("\u21ba " + (last === 0 ? "Nothing changes in this trace" : "Back to state " + variables.loop), "title"));
             back.addEventListener("click", () => showStep(last));
             div.appendChild(back);
             div.scrollTop = scroll;
@@ -709,6 +726,8 @@
         function makePaneTitles(variables, count) {
             const div = document.getElementById("paneTitles");
             div.style.display = variables && count === 2 ? "flex" : "none";
+            const stepDiv = document.getElementById("stepPredicates");
+            stepDiv.textContent = "";
             const isOne = Boolean(variables) && count === 2 && isStepWithoutChange(variables);
             // The second graph is hidden when it is the same as the first.
             if (panes.length === 2)
@@ -718,7 +737,9 @@
             const { before, after } = variables;
             div.replaceChildren(...(isOne ? [textSpan("State " + before + ": nothing changes in this step", "")] :
                 [textSpan("Before: state " + before, ""), textSpan("After: state " + after, "")]));
-            div.lastChild.append(...predicatesOf(variables, before));
+            const predicates = predicatesOf(variables, before);
+            if (predicates.length > 0)
+                stepDiv.append("Step from state " + before + " to state " + after + ":", ...predicates);
         }
         // The arrow keys walk through the steps, and Home and End go to the
         // first and the last one.

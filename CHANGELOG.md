@@ -1,3 +1,7 @@
+## 0.1.6 (Buffadoo)
+
+- The predicates of a step stand out: as a colored label between the states in the column, and in a bar above the graphs.
+
 ## 0.1.5 (Buffadoo)
 
 - The graph shows the sig of each atom with its parents, as in "Version extends Entity". "Sig and parents of each atom" in the projection menu turns this off.
