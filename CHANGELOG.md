@@ -1,3 +1,9 @@
+## 0.1.9 (Buffadoo)
+
+- The visualizer has a modern look in the colours and the font of VS Code, also in a dark theme. One toolbar replaces the menu bar, the buttons with images and the overview of the states, and the trace on the left is a timeline. The menus of the menu bar are under "⋯".
+- "Modern Theme" in the Theme menu switches between the modern look and the look of Java's Alloy. The setting is `alloy.modernTheme`.
+- With the light colours a red arrow always means that two relations contradict each other. Its label says which, as in "workInstruction contradicts versions".
+
 ## 0.1.8 (Buffadoo)
 
 - "Draw inside" in the toolbar draws the atoms of a relation inside each other, such as the versions of a work instruction. The values of an atom are lines in its box, with the value before and after a step. The list has the relations by which each atom has at most one whole. The theme panel has the choice for every relation, and a theme file saves it.

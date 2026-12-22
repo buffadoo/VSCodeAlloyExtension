@@ -580,6 +580,14 @@ export async function activate(context: vscode.ExtensionContext) {
 				break;
 		}
 	}
+	// The look of the visualizer: modern or as in Java's Alloy.
+	function hasModernTheme(): boolean {
+		return vscode.workspace.getConfiguration("alloy").get<boolean>("modernTheme", true);
+	}
+	context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
+		if (_vizPanel && event.affectsConfiguration("alloy.modernTheme"))
+			_vizPanel.webview.postMessage({ method: "modernTheme", data: { on: hasModernTheme() } });
+	}));
 	function postToVizPanel(message: any) {
 		if (!_vizPanel) {
 			vizPanelReady = false;
@@ -590,8 +598,8 @@ export async function activate(context: vscode.ExtensionContext) {
 				{ viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
 				{ enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [vscode.Uri.file(context.extensionPath)] }
 			);
-			_vizPanel.webview.html = vizWebViewContent;
-			_vizPanel.webview.onDidReceiveMessage((req: { method: "ready" | "measuredTexts" | "viewerEvent" | "vizAction" | "themeMenu" | "fileMenu" | "exportDialog" | "exportImage" | "pngPixels" | "closeGraph", data: any }) => {
+			_vizPanel.webview.html = hasModernTheme() ? vizWebViewContent.replace("<body>", "<body class=\"modern\">") : vizWebViewContent;
+			_vizPanel.webview.onDidReceiveMessage((req: { method: "ready" | "measuredTexts" | "viewerEvent" | "vizAction" | "themeMenu" | "fileMenu" | "exportDialog" | "exportImage" | "pngPixels" | "closeGraph" | "modernTheme", data: any }) => {
 				switch (req.method) {
 					case "ready":
 						vizPanelReady = true;
@@ -626,6 +634,9 @@ export async function activate(context: vscode.ExtensionContext) {
 						break;
 					case "pngPixels":
 						pngPixels(req.data);
+						break;
+					case "modernTheme":
+						vscode.workspace.getConfiguration("alloy").update("modernTheme", req.data.on, vscode.ConfigurationTarget.Global);
 						break;
 					case "closeGraph":
 						client.sendNotification("CloseGraph", req.data);

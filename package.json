@@ -2,7 +2,7 @@
     "name": "alloy",
     "displayName": "Alloy (Buffadoo)",
     "description": "support for the Alloy modelling language",
-    "version": "0.1.8",
+    "version": "0.1.9",
     "publisher": "Buffadoo",
     "repository": {
         "type": "git",
@@ -64,6 +64,11 @@
                         ],
                         "default": "codelens",
                         "description": "How run and check commands are highlighted in code"
+                    },
+                    "alloy.modernTheme": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "Show the visualizer with a modern look, in the colours of VS Code. When off, it looks as in Java's Alloy. The Theme menu of the visualizer changes this too."
                     },
                     "alloy.languageServerPath": {
                         "type": "string",

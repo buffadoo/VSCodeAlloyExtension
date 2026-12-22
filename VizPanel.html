@@ -25,7 +25,7 @@
         #toolbar button:disabled { color: #a0a0a0; }
         #toolbar button:disabled img { opacity: 0.4; filter: grayscale(1); }
         #toolbar .divider { width: 1px; height: 40px; margin: 0 5px; background: #c0c0c0; }
-        #toolbar #projection, #toolbar #inside { font-size: 13px; background: #ffffff; border: 1px solid #b0b0b0; margin-left: 6px; }
+        body:not(.modern) #toolbar #projection, body:not(.modern) #toolbar #inside { font-size: 13px; background: #ffffff; border: 1px solid #b0b0b0; margin-left: 6px; }
         #projectionMenu .first:not(:first-child) { border-top: 1px solid #c0c0c0; }
         #trace { flex: none; width: 100%; height: 50px; background: #eeeeee; border-bottom: 1px solid #c0c0c0; }
         #panes { display: flex; flex: 1 1 auto; min-height: 0; }
@@ -128,6 +128,99 @@
         #evaluatorText hr { border: none; border-top: 1px solid #c0c0c0; margin: 0; }
         #evaluatorInput { width: 100%; box-sizing: border-box; border: none; outline: none; padding: 0;
                           font: 14px Verdana, Helvetica, sans-serif; }
+        /* The modern look, with the colours and the font of VS Code. */
+        :root:has(body.modern.vscode-dark), :root:has(body.modern.vscode-high-contrast) { color-scheme: dark; }
+        body.modern {
+            --line: var(--vscode-panel-border, #e5e5e5); --muted: var(--vscode-descriptionForeground, #6b7280);
+            --accent: var(--vscode-textLink-foreground, #005fb8); --page: var(--vscode-editor-background, #ffffff);
+            --side: var(--vscode-sideBar-background, #f8f8f8); --text: var(--vscode-foreground, #24292f);
+            --raised: var(--vscode-editorWidget-background, #ffffff);
+            --hover: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.18));
+            --tint: color-mix(in srgb, var(--accent) 13%, var(--page));
+            --ui: var(--vscode-font-family, -apple-system, "Segoe UI", sans-serif);
+            --code: var(--vscode-editor-font-family, Menlo, Consolas, monospace);
+            background: var(--page); color: var(--text); font: 13px var(--ui); padding: 0; }
+        body.modern ::-webkit-scrollbar, body.modern ::-webkit-scrollbar-corner { background: transparent; }
+        body.modern ::-webkit-scrollbar-thumb { background: var(--vscode-scrollbarSlider-background, #c4c4c4); }
+        body.modern #menubar, body.modern #trace { display: none !important; }
+        body.modern #toolbar { gap: 4px; padding: 6px 10px; background: var(--page); border-color: var(--line); }
+        body.modern #toolbar button { font: 13px var(--ui); color: var(--text); padding: 5px 9px; border-radius: 6px; margin: 0;
+                                      border: none; background: none; }
+        body.modern #toolbar button:not(:disabled):hover { background: var(--hover); }
+        body.modern #toolbar button:disabled { opacity: 0.4; }
+        body.modern #toolbar .views { display: flex; padding: 2px; border-radius: 7px; margin-right: 8px; background: var(--hover); }
+        body.modern #toolbar .views button { padding: 3px 11px; border-radius: 5px; color: var(--muted); }
+        body.modern #toolbar .views button.on { background: var(--page); color: var(--text); opacity: 1;
+                                                box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
+        body.modern #toolbar .step { white-space: nowrap; }
+        body.modern #toolbar .space { flex: 1; }
+        body.modern #toolbar button.chip { border-radius: 14px; padding: 4px 11px; border: 1px solid var(--line); }
+        body.modern #toolbar button.chip.on { background: var(--tint); color: var(--accent); border-color: transparent; }
+        body.modern #toolbar .last, body.modern #toolbar .new { display: flex; }
+        body.modern #toolbar .new button { background: var(--vscode-button-background, #005fb8); color: var(--vscode-button-foreground, #ffffff); }
+        body.modern #toolbar .new button:not(:disabled):hover { background: var(--vscode-button-hoverBackground, #0258a8); }
+        body.modern #toolbar .new button:first-child:not(:last-child) { border-radius: 6px 0 0 6px; }
+        body.modern #toolbar .new button + button { border-radius: 0 6px 6px 0; padding: 5px 6px; margin-left: 1px; }
+        body.modern .menu { background: var(--vscode-menu-background, #ffffff); color: var(--vscode-menu-foreground, var(--text));
+                            border-color: var(--line); border-radius: 8px; padding: 5px; font: 13px var(--ui);
+                            max-height: calc(100vh - 60px); overflow: auto; }
+        body.modern .menu div { padding: 4px 12px; border-radius: 5px; }
+        body.modern .menu div.current, body.modern .menu div.open {
+            background: var(--vscode-menu-selectionBackground, #005fb8); color: var(--vscode-menu-selectionForeground, #ffffff); }
+        body.modern .menu div.disabled { opacity: 0.5; color: inherit; }
+        body.modern .menu div.heading { opacity: 1; color: var(--muted); font-size: 11px; font-weight: 600; padding-top: 8px; }
+        body.modern .menu div .key { color: inherit; opacity: 0.65; }
+        body.modern #projectionMenu .first:not(:first-child) { border-top: none; }
+        .check-mark { display: inline-block; width: 18px; flex: none; }
+        body.modern #states { width: 290px; font: 12px var(--ui); background: var(--side); border-color: var(--line); padding: 8px 0;
+                              box-sizing: border-box; }
+        body.modern #states .state { position: relative; border: none; padding: 5px 12px 9px 34px; }
+        body.modern #states .state::before { content: ""; position: absolute; left: 17px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+        body.modern #states .state.shown { background: none; }
+        body.modern #states .state .title { position: relative; font-size: 13px; font-weight: 600; display: block; }
+        body.modern #states .state .title::before { content: ""; position: absolute; left: -21px; top: 3px; width: 7px; height: 7px;
+                                                    border: 2px solid var(--muted); border-radius: 50%; background: var(--side); }
+        body.modern #states .state.shown .title::before { background: var(--accent); border-color: var(--accent); }
+        body.modern #states .state .title .part { color: var(--accent); font-size: 12px; }
+        body.modern #states .predicates::before { content: none; }
+        body.modern .predicate { background: var(--tint); color: var(--accent); border-radius: 6px; font: 12px var(--code); padding: 4px 8px; }
+        body.modern #states .predicate { max-width: 100%; margin: 2px 0; }
+        body.modern #states .row .toggle, body.modern #states .row .count, body.modern #views .tree .toggle { color: var(--muted); }
+        body.modern #states .removed { color: var(--vscode-gitDecoration-deletedResourceForeground, #b3261e); }
+        body.modern #states .added { color: var(--vscode-gitDecoration-addedResourceForeground, #1b7a34); }
+        body.modern #stepPredicates { background: var(--page); border-color: var(--line); color: var(--muted); font: 13px var(--ui); padding: 7px 12px; }
+        body.modern #stepPredicates .predicate { font: 600 15px var(--code); border-radius: 6px; padding: 4px 11px; }
+        body.modern #paneTitles { font: 600 12px var(--ui); color: var(--text); background: var(--page); border-color: var(--line); }
+        body.modern #paneTitles > span { padding: 5px 12px; }
+        body.modern #paneTitles > span + span, body.modern .pane + .pane, body.modern #views .text + .text { border-color: var(--line); }
+        body.modern .pane { background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 20px 20px local, var(--page); }
+        body.modern.vscode-dark .pane canvas, body.modern.vscode-high-contrast:not(.vscode-high-contrast-light) .pane canvas {
+            filter: invert(0.88) hue-rotate(180deg); }
+        body.modern #nav { background: var(--page); border-color: var(--line); }
+        body.modern select, body.modern input:not([type=radio]), body.modern #nav button, body.modern #exportDialog button {
+            font: 13px var(--ui); color: var(--vscode-input-foreground, inherit); background: var(--vscode-input-background, #ffffff);
+            border: 1px solid var(--vscode-input-border, var(--line)); border-radius: 4px; padding: 2px 6px; }
+        body.modern #views .text, body.modern #views .tree { background: var(--page); font: 12px var(--code); padding: 10px 12px; }
+        body.modern #views .tree { font-family: var(--ui); }
+        body.modern #views .text mark { background: var(--vscode-diffEditor-insertedTextBackground, var(--tint)); }
+        body.modern #themePanel, body.modern #evaluatorPanel { background: var(--side); border-color: var(--line); font: 12px var(--ui); }
+        body.modern #themeTree { border-color: var(--line); }
+        body.modern #themeTree div.selected, body.modern #views .tree div.selected > span.label {
+            background: var(--vscode-list-activeSelectionBackground, #005fb8); color: var(--vscode-list-activeSelectionForeground, #ffffff); }
+        body.modern #evaluatorText, body.modern #evaluatorText .mono { font: 13px var(--code); }
+        body.modern #evaluatorText { padding: 8px 10px; }
+        body.modern #evaluatorText .good { color: var(--accent); }
+        body.modern #evaluatorText .bad { color: var(--vscode-errorForeground, #c00000); }
+        body.modern #evaluatorText hr { border-color: var(--line); margin: 6px 0; }
+        body.modern #evaluatorInput { font: 13px var(--code); padding: 4px 6px; }
+        body.modern #exportDialog .box { background: var(--raised); border-color: var(--line); border-radius: 8px; padding: 16px 20px; }
+        #right { position: relative; }
+        #zoom { display: none; position: absolute; right: 14px; bottom: 14px; border: 1px solid; border-radius: 6px; overflow: hidden; }
+        body.modern #zoom.on { display: flex; border-color: var(--line); background: var(--raised); }
+        #nav:not(:empty) ~ #zoom { bottom: 50px; }
+        #zoom button { font: 13px var(--ui); color: var(--text); background: none; border: none; padding: 5px 11px; }
+        #zoom button:hover { background: var(--hover); }
+        #zoom button + button { border-left: 1px solid var(--line); }
     </style>
 </head>
 
@@ -145,6 +238,7 @@
     <div id="panes"></div>
     <div id="views"></div>
     <div id="nav"></div>
+    <div id="zoom"><button data-kind="zoomOut" title="Zoom Out">&minus;</button><button data-kind="zoomToFit" title="Zoom to Fit">Fit</button><button data-kind="zoomIn" title="Zoom In">+</button></div>
     </div>
     </div>
     <div id="popup" class="menu">
@@ -184,11 +278,14 @@
     </div>
     <div id="projectionMenu" class="menu"></div>
     <div id="insideMenu" class="menu"></div>
+    <div id="moreMenu" class="menu"></div>
+    <div id="newMenu" class="menu"></div>
     <div id="themeMenu" class="menu">
         <div data-item="load">Load Theme...</div>
         <div data-item="save">Save Theme</div>
         <div data-item="saveAs">Save Theme As...</div>
         <div data-item="reset">Reset Theme</div>
+        <div id="modernItem">Modern Theme</div>
     </div>
 
     <div id="windowMenu" class="menu"></div>
@@ -346,7 +443,7 @@
             vscode.postMessage({ method: "vizAction", data: action });
         }
 
-        // Draws the graph of a pane on a white background, as Java's
+        // Draws the graph of a pane on the background of the pane, white as Java's
         // GraphViewer does, or the error that Java shows instead.
         function drawPane(index, graph) {
             const pane = panes[index];
@@ -362,8 +459,7 @@
             pane.canvas.style.display = "block";
             const ctx = sized(pane.canvas, graph.width, graph.height);
             pane.canvas.style.width = graph.width + "px";
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, graph.width, graph.height);
+            ctx.clearRect(0, 0, graph.width, graph.height);
             run(ctx, graph.commands, 12);
         }
 
@@ -472,10 +568,14 @@
                 vscode.postMessage({ method: "closeGraph", data: { id: currentId } });
             currentId = v.id;
             view = v;
-            makeToolbar(v.toolbar);
+            if (isModern())
+                makeModernToolbar(v.toolbar);
+            else
+                makeToolbar(v.toolbar);
             makeInstanceMenu(v.instanceMenu);
             makeWindowMenu(v.windowMenu);
             const viz = v.mode === "viz";
+            document.getElementById("zoom").classList.toggle("on", viz);
             panesDiv.style.display = viz ? "flex" : "none";
             document.getElementById("views").style.display = viz ? "none" : "flex";
             makePanes(v.panes.length);
@@ -1098,7 +1198,7 @@
         function makeWindowMenu(items) {
             windowMenu.replaceChildren(...(items || []).map(item => {
                 const row = document.createElement("div");
-                row.append(imageOf(item.on ? "menu1" : "menu0"), item.text);
+                row.append(isModern() ? checkMark(item.on) : imageOf(item.on ? "menu1" : "menu0"), item.text);
                 row.addEventListener("click", () => {
                     hideMenus();
                     sendAction({ action: "loadInstance", file: item.file });
@@ -1331,7 +1431,7 @@
             vscode.postMessage({ method: "themeMenu", data: { id: currentId, item: item, themeFile: view.themeFile,
                                                               changedStates: view.themeChangedStates } });
         }
-        for (const item of themeMenu.children)
+        for (const item of themeMenu.querySelectorAll("[data-item]"))
             item.addEventListener("click", () => {
                 hideMenus();
                 themeMenuItem(item.dataset.item);
@@ -1345,7 +1445,7 @@
             const div = document.createElement("div");
             div.id = action;
             div.classList.toggle("first", projectionMenu.querySelector("#changesOnly") === null);
-            div.append(imageOf(isOn ? "cb1" : "cb0"), text);
+            div.append(checkMark(isOn), text);
             div.addEventListener("click", () => {
                 hideMenus();
                 sendAction({ action: action, on: !isOn });
@@ -1373,7 +1473,7 @@
             view.projection.inside.forEach((item, i) => {
                 const div = document.createElement("div");
                 div.title = item.title;
-                div.append(imageOf(item.on ? "cb1" : "cb0"), fieldName(item));
+                div.append(checkMark(item.on), fieldName(item));
                 div.addEventListener("click", () => {
                     hideMenus();
                     sendAction({ action: "drawInside", index: i });
@@ -1389,7 +1489,7 @@
             projectionMenu.textContent = "";
             view.projection.items.forEach((item, i) => {
                 const div = document.createElement("div");
-                div.append(imageOf(item.on ? "cb1" : "cb0"), item.name);
+                div.append(checkMark(item.on), item.name);
                 div.addEventListener("click", () => {
                     hideMenus();
                     sendAction({ action: "projection", index: i });
@@ -1433,6 +1533,9 @@
                     ex("Dialog").style.display = "none";
             } else if (req.method === "exportDone") {
                 oldDPI = req.data.dpi;
+            } else if (req.method === "modernTheme") {
+                if (req.data.on !== isModern())
+                    setModern(req.data.on);
             } else if (req.method === "renderPng") {
                 renderPng(req.data);
             }
@@ -1536,6 +1639,157 @@
             menu.style.left = (Math.max(0, Math.min(left, right)) + window.scrollX) + "px";
             menu.style.top = (top + window.scrollY) + "px";
         }
+        // The modern look, which replaces the menu bar, the buttons with
+        // images and the overview of the trace of Java's Alloy. The extension
+        // keeps the choice in the settings of VS Code.
+        const moreMenu = document.getElementById("moreMenu"), newMenu = document.getElementById("newMenu");
+        const modernItem = document.getElementById("modernItem");
+        const isModern = () => document.body.classList.contains("modern");
+        function setModern(on) {
+            document.body.classList.toggle("modern", on);
+            modernItem.textContent = (on ? "\u2713 " : "") + "Modern Theme";
+            hideMenus();
+            if (view)
+                show(view);
+        }
+        modernItem.addEventListener("click", () => {
+            const on = !isModern();
+            setModern(on);
+            if (vscode)
+                vscode.postMessage({ method: "modernTheme", data: { on: on } });
+        });
+        function checkMark(isOn) {
+            return isModern() ? textSpan(isOn ? "\u2713" : "", "check-mark") : imageOf(isOn ? "cb1" : "cb0");
+        }
+        const viewNames = { viz: "Graph", table: "Table", tree: "Tree", txt: "Text" };
+        const newNames = ["path", "next", "config", "init", "fork"];
+        // The buttons that the modern look has in the menu "\u22ef" or as the steps.
+        const namesInMenu = ["magicLayout", "loadTheme", "saveTheme", "saveThemeAs", "resetTheme"];
+        const otherNames = { closeTheme: "Close theme", applyTheme: "Apply theme" };
+        const sentenceCase = text => text.charAt(0) + text.slice(1).toLowerCase();
+        function modernButton(text, title, onClick, className = "") {
+            const button = document.createElement("button");
+            button.textContent = text;
+            button.title = title;
+            button.className = className;
+            button.addEventListener("click", () => onClick(button));
+            return button;
+        }
+        function modernToolbarButton(b, text) {
+            const button = modernButton(text, (toolbarButtons[b.name] || ["", ""])[1], () => toolbarClick(b.name, button));
+            button.disabled = !b.enabled;
+            return button;
+        }
+        function group(className, children) {
+            const div = document.createElement("div");
+            div.className = className;
+            div.append(...children);
+            return div;
+        }
+        function openMenuBelow(menu, button, items) {
+            hideMenus();
+            menu.replaceChildren(...items);
+            const r = button.getBoundingClientRect();
+            showMenu(menu, r.left, r.bottom + 4);
+        }
+        function menuItem(text, onClick) {
+            const div = document.createElement("div");
+            div.textContent = text;
+            div.addEventListener("click", () => {
+                hideMenus();
+                onClick();
+            });
+            return div;
+        }
+        // An item that does what an item of the menus of the menu bar does.
+        function copiedItem(item) {
+            const copy = menuItem("", () => item.click());
+            copy.append(...item.cloneNode(true).childNodes);
+            copy.classList.toggle("disabled", item.classList.contains("disabled"));
+            return copy;
+        }
+        function openMoreMenu(button) {
+            const heading = text => {
+                const div = document.createElement("div");
+                div.className = "heading disabled";
+                div.textContent = text;
+                return div;
+            };
+            const copies = menu => [...menu.children].filter(item => item !== exportToItem).map(copiedItem);
+            const exports = [...exportMenu.children].map(item => {
+                const copy = copiedItem(item);
+                copy.textContent = "Export to " + item.textContent;
+                return copy;
+            });
+            openMenuBelow(moreMenu, button, [
+                heading("File"), ...copies(fileMenu), ...exports,
+                heading("Instance"), ...copies(instanceMenu),
+                heading("Theme"), menuItem("Magic Layout...", () => themeMenuItem("magic")), ...copies(themeMenu),
+                ...(windowMenu.children.length > 0 ? [heading("Open instances"), ...copies(windowMenu)] : [])]);
+        }
+        function stepButtons({ before, states }) {
+            const last = states.length - 1;
+            const previous = modernButton("\u2039", "Previous step (\u2190)", () => showStep(before - 1));
+            const next = modernButton("\u203a", "Next step (\u2192)", () => showStep(before + 1));
+            previous.disabled = before <= 0;
+            next.disabled = before >= last;
+            return [previous, textSpan("Step " + (before + 1) + " of " + (last + 1), "step"), next];
+        }
+        // The button for a new trace or instance, with the other kinds in a menu.
+        function newButtons(buttons) {
+            if (buttons.length === 0)
+                return [];
+            const parts = [modernToolbarButton(buttons[0], sentenceCase(buttons[0].text))];
+            if (buttons.length > 1)
+                parts.push(modernButton("\u25be", "Other new instances", button => openMenuBelow(newMenu, button,
+                    buttons.map(b => {
+                        const item = menuItem(sentenceCase(b.text), () => { if (b.enabled) toolbarClick(b.name); });
+                        item.classList.toggle("disabled", !b.enabled);
+                        return item;
+                    }))));
+            return [group("new", parts)];
+        }
+        function projectionButtons(b) {
+            const { changesOnly, inside } = view.projection, buttons = [];
+            if (typeof changesOnly === "boolean")
+                buttons.push(modernButton("Only what changed", "Hide what is the same before and after the step",
+                    () => sendAction({ action: "changesOnly", on: !changesOnly }), changesOnly ? "chip on" : "chip"));
+            if (inside && inside.length > 0) {
+                const button = insideButton();
+                button.textContent = button.textContent.replace("Draw inside", "Inside");
+                button.className = inside.some(item => item.on) ? "chip on" : "chip";
+                buttons.push(button);
+            }
+            const projection = modernToolbarButton(b, b.text.replace(": none", ""));
+            projection.id = "projection";
+            return [...buttons, projection];
+        }
+        function makeModernToolbar(buttons) {
+            const visible = buttons.filter(b => b.visible), named = name => visible.find(b => b.name === name);
+            const isStep = b => view.variables && ["navLeft", "navRight"].includes(b.name);
+            const views = Object.keys(viewNames).filter(named).map(name => {
+                const button = modernToolbarButton(named(name), viewNames[name]);
+                button.classList.toggle("on", view.mode === name);
+                return button;
+            });
+            const others = visible.filter(b => !(b.name in viewNames) && !newNames.includes(b.name) &&
+                                               !namesInMenu.includes(b.name) && !isStep(b));
+            document.getElementById("toolbar").replaceChildren(
+                ...(views.length > 0 ? [group("views", views)] : []),
+                ...(view.variables ? stepButtons(view.variables) : []), textSpan("", "space"),
+                ...others.flatMap(b => b.name === "projection" ? projectionButtons(b) : [modernToolbarButton(b, otherNames[b.name] || sentenceCase(b.text))]),
+                group("last", [...newButtons(newNames.map(named).filter(Boolean)), modernButton("\u22ef", "More", openMoreMenu)]));
+        }
+        // The zoom buttons, for all graphs that are shown.
+        for (const button of document.querySelectorAll("#zoom button"))
+            button.addEventListener("click", () => {
+                for (const pane of panes) {
+                    if (pane.div.clientWidth === 0)
+                        continue;
+                    pane.isFitted = button.dataset.kind === "zoomToFit";
+                    sendEvent(pane, button.dataset.kind, 0, 0);
+                }
+            });
         // The menu bar: a click opens a menu or closes it, and while one is
         // open the mouse opens the others by moving onto them.
         function openBarMenu(button) {
@@ -1661,6 +1915,7 @@
             if (!ev.target.closest(".menu, #menubar span") && ev.target.tagName !== "CANVAS")
                 hideMenus();
         });
+        setModern(isModern());
         if (vscode) vscode.postMessage({ method: "ready" });
     </script>
 </body>
