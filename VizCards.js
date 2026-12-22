@@ -10,17 +10,23 @@ function element(tag, className, ...children) {
     return e;
 }
 
+// The text without the paths of modules before its names, as "Full" for
+// "relay/battery/Full". Text in quotes stays.
+function withoutModulePaths(text) {
+    return text.replace(/"[^"]*"|(?:[\p{L}_$][\p{L}\p{N}_$'\u2019]*\/)+(?=[\p{L}_$])/gu, part => part.startsWith('"') ? part : "");
+}
+
 // The lines of a box as its kind, title, notes and values.
 function contentOf(box) {
-    const values = new Map(), notes = [];
-    for (const line of box.lines.slice(box.titleLine + 1)) {
+    const values = new Map(), notes = [], lines = box.lines.map(withoutModulePaths);
+    for (const line of lines.slice(box.titleLine + 1)) {
         const at = line.indexOf(": ");
         if (at > 0)
             values.set(line.slice(0, at), line.slice(at + 2));
         else
             notes.push(line.replace(/^\((.*)\)$/, "$1"));
     }
-    return { kind: box.lines.slice(0, box.titleLine).join(" "), title: box.lines[box.titleLine] || box.atom, notes, values };
+    return { kind: lines.slice(0, box.titleLine).join(" "), title: lines[box.titleLine] || box.atom, notes, values };
 }
 
 function allBoxes(boxes) {
@@ -192,7 +198,7 @@ class VizCards {
             const isStep = this.panes.length === 2, isIn = i => edge.panes.has(this.panes[i]);
             edge.sign = !isStep || (isIn(0) && isIn(1)) ? "" : isIn(1) ? "added" : "removed";
             edge.labels = new Map([...edge.panes].map(pane => {
-                const label = element("div", "edge-label " + edge.sign, edge.label);
+                const label = element("div", "edge-label " + edge.sign, withoutModulePaths(edge.label));
                 label.classList.toggle("contradiction", this.isContradiction(edge));
                 label.style.setProperty("--hue", edge.color);
                 label.hidden = edge.label === "";

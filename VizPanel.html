@@ -177,22 +177,25 @@
         .check-mark { display: inline-block; width: 18px; flex: none; }
         body.modern #states { width: 280px; font: 12px var(--ui); background: var(--side); border-color: var(--line); padding: 10px 0;
                               box-sizing: border-box; line-height: 1.5; }
-        body.modern #states .state { position: relative; border: none; padding: 4px 14px 12px 36px; }
-        body.modern #states .state::before { content: ""; position: absolute; left: 18px; top: 0; bottom: 0; width: 2px; background: var(--line); }
-        body.modern #states .state:first-child::before { top: 12px; }
-        body.modern #states .state:last-child::before { bottom: 18px; }
-        body.modern #states .state.shown { background: none; }
-        body.modern #states .state .title { position: relative; font-size: 13px; font-weight: 600; display: block; }
-        body.modern #states .state .title::before { content: ""; position: absolute; left: -22px; top: 4px; width: 7px; height: 7px;
-                                                    border: 2px solid var(--muted); border-radius: 50%; background: var(--side); }
-        body.modern #states .state.shown .title::before { background: var(--accent); border-color: var(--accent); }
-        body.modern #states .state .title .part { color: var(--muted); font-size: 12px; }
-        body.modern #states .predicates { padding: 0 0 10px; }
+        body.modern #states .state { border: 1px solid var(--line); border-radius: 8px; background: var(--page); margin: 0 12px; padding: 7px 12px; }
+        body.modern #states .state.shown { border-color: var(--accent); }
+        body.modern #states .state .row { padding-right: 0; transform: translateX(14px); margin-right: 14px; }
+        body.modern #states .state .title { font-size: 13px; font-weight: 600; }
+        body.modern #states .state .title .part { color: var(--accent); font-size: 12px; }
+        body.modern #states .step { position: relative; margin: 0 12px 0 26px; padding: 8px 0 22px 16px; border-left: 2px solid var(--line); }
+        body.modern #states .step::after { content: ""; position: absolute; left: -6px; bottom: 0; border: 5px solid transparent; border-bottom: none;
+                                           border-top: 7px solid var(--line); }
+        body.modern #states .step.shown { border-left-color: var(--accent); }
+        body.modern #states .step.shown::after { border-top-color: var(--accent); }
+        body.modern #states .step:last-child { border-left-style: dashed; padding-bottom: 8px; }
+        body.modern #states .step:last-child::after { content: none; }
+        body.modern #states .predicates { padding: 0 0 4px; }
         body.modern #states .predicates::before { content: none; }
+        body.modern #states .stepNumber { display: block; color: var(--muted); font-size: 11px; }
         body.modern .predicate { background: var(--tint); color: var(--text); border-radius: 6px; font: 12px var(--ui); padding: 4px 9px; }
         body.modern .predicate .action { color: var(--accent); font-weight: 600; }
-        body.modern #states .predicate { display: block; width: fit-content; max-width: 100%; margin: 3px 0; font-size: 11px; overflow: hidden;
-                                         white-space: nowrap; text-overflow: ellipsis; }
+        body.modern #states .predicate { display: block; width: fit-content; max-width: 100%; box-sizing: border-box; margin: 3px 0; font-size: 12px;
+                                         white-space: normal; overflow-wrap: anywhere; }
         body.modern #states .row { text-indent: 0; margin-left: -28px; }
         body.modern #states .row .toggle { margin-left: -14px; }
         body.modern #states .row .value { padding-left: 6px; }
@@ -205,6 +208,10 @@
                                       border-color: var(--line); color: var(--muted); font: 12px var(--ui); padding: 8px 14px; }
         body.modern #stepPredicates:empty { display: none; }
         body.modern #stepPredicates .predicate { font: 14px var(--ui); padding: 4px 11px; margin: 0; }
+        body.modern .unnamed { color: var(--muted); font-style: italic; }
+        body.modern .unobservable { color: var(--vscode-editorWarning-foreground, #b26a00); font-style: italic; }
+        body.modern .fold { border: none; background: none; padding: 2px 4px; cursor: pointer; font: 12px var(--ui); color: var(--accent); }
+        body.modern .fold:hover { text-decoration: underline; }
         body.modern #nav { background: var(--page); border-color: var(--line); }
         body.modern select, body.modern input:not([type=radio]), body.modern #nav button, body.modern #exportDialog button {
             font: 13px var(--ui); color: var(--vscode-input-foreground, inherit); background: var(--vscode-input-background, #ffffff);
@@ -564,7 +571,8 @@
                 const select = document.createElement("select");
                 tp.items.forEach((item, i) => {
                     const option = document.createElement("option");
-                    option.textContent = item;
+                    option.textContent = isModern() ? withoutModulePaths(item) : item;
+                    option.title = item;
                     option.selected = i === tp.selected;
                     select.appendChild(option);
                 });
@@ -805,24 +813,50 @@
             const showsAll = !view.projection.predicateChangesOnly || (inFocus.length === 0 && changed.length <= smallTrace);
             return showsAll ? changed : inFocus;
         }
-        // What changed in a state, by atom, and below it the other changes and
-        // what stayed the same, closed. The first state has everything in the
-        // closed part.
-        function stateRows(variables, state) {
-            const all = variables.states[state].map(v => state > 0 ? v : { ...v, added: [], removed: [] });
-            const changed = all.filter(isChanged), same = all.filter(v => !isChanged(v));
-            const open = openChanges(changed), others = changed.filter(v => !open.includes(v));
+        // What the step to a state changes, by atom, and below it the other
+        // changes, closed.
+        function changeRows(variables, state) {
+            const changed = variables.states[state].filter(isChanged), open = openChanges(changed);
+            const others = changed.filter(v => !open.includes(v));
             const rows = open.filter(v => v.isSig).map(v => variableRow(v, 0, v.name));
             for (const [atom, fields] of Map.groupBy(open.filter(v => !v.isSig), v => v.atom))
                 rows.push(treeRow(0, atom), ...fields.map(v => variableRow(v, 1, v.field)));
-            const isSmall = all.length <= smallTrace;
             if (others.length > 0)
                 rows.push(foldedRows("others" + state, 0, "Other changes", others.length, false,
                     () => variableTree(others, "others" + state, 1, false)));
-            if (same.length > 0)
-                rows.push(foldedRows("state" + state, 0, state > 0 ? "Unchanged" : "Values", same.length, isSmall && state === 0,
-                    () => variableTree(same, "state" + state, 1, isSmall)));
             return rows;
+        }
+        // The values of a state without what the step to it changes, closed.
+        function valueRows(variables, state, text, isShown) {
+            const values = variables.states[state].filter(isShown).map(v => ({ ...v, added: [], removed: [] }));
+            const isSmall = variables.states[state].length <= smallTrace;
+            return values.length === 0 ? [] : [foldedRows("state" + state, 0, text, values.length, isSmall && state === 0,
+                () => variableTree(values, "state" + state, 1, isSmall))];
+        }
+        function stateRows(variables, state) {
+            return state === 0 ? valueRows(variables, state, "Values", () => true) :
+                [...changeRows(variables, state), ...valueRows(variables, state, "Unchanged", v => !isChanged(v))];
+        }
+        // In the modern look a state is a box with its values, and a step is
+        // between two boxes, with its name and what it changes.
+        function stateBox(variables, state) {
+            const box = stateDiv(variables, state);
+            box.replaceChildren(box.querySelector(".title"), ...valueRows(variables, state, "All values", () => true));
+            return box;
+        }
+        function stepDiv(variables, before) {
+            const div = document.createElement("div"), last = variables.states.length - 1;
+            div.className = "step";
+            div.classList.toggle("shown", variables.before === before);
+            const isEnd = before === last;
+            if (isEnd && isStill(variables, before)) {
+                div.append(textSpan("The trace stays in state " + last, "unnamed"));
+            } else {
+                div.append(...stepRow(variables, before));
+                div.append(...(isEnd ? [textSpan("\u21ba Back to state " + variables.loop, "unnamed")] : changeRows(variables, before + 1)));
+            }
+            div.addEventListener("click", () => showStep(before));
+            return div;
         }
         function stateDiv(variables, state) {
             const div = document.createElement("div");
@@ -843,27 +877,87 @@
             const { before, after, states } = variables;
             return before === after || (after === before + 1 && !states[after].some(isChanged));
         }
+        // Whether the state after the step from the state is the same as the state.
+        function isStill(variables, before) {
+            const last = variables.states.length - 1;
+            return before === last ? variables.loop === last : before >= 0 && !variables.states[before + 1].some(isChanged);
+        }
+        // Whether the trace stays in the state for ever.
+        function isEndOfTrace(variables, state) {
+            return state === variables.states.length - 1 && isStill(variables, state);
+        }
+        // The number of steps, without the one that stays in the last state.
+        function stepCount(variables) {
+            const count = variables.states.length;
+            return isEndOfTrace(variables, count - 1) ? count - 1 : count;
+        }
+        function stepTitle(variables) {
+            const { before, after } = variables;
+            return isEndOfTrace(variables, before) ? "State " + before + ", the last one:" :
+                "Step " + (before + 1) + ", from state " + before + " to " + after + ":";
+        }
         // The predicates of the model that hold for the step from the state, as
-        // TLA+ names the action of each step.
-        function predicatesOf(variables, before) {
+        // TLA+ names the action of each step. In the modern look those that
+        // tell least about the step are folded, and a step without a name says so.
+        // The list of the states has no button for the folded ones.
+        let showsUsualPredicates = false;
+        function predicatesOf(variables, before, isInList = false) {
             const texts = before < 0 ? [] : variables.predicates[before];
-            return texts.map(text => {
-                const predicate = textSpan("", "predicate"), at = isModern() ? text.indexOf("[") : -1;
-                predicate.title = text;
-                if (at < 0)
-                    predicate.textContent = text;
-                else
-                    predicate.append(textSpan(text.slice(0, at), "action"), " " + text.slice(at + 1, -1));
-                return predicate;
-            });
+            if (!isModern() || before < 0)
+                return texts.map(predicateSpan);
+            const usual = variables.usualPredicates ? variables.usualPredicates[before] : [];
+            const isUnnamed = usual.length === 0 && isStill(variables, before);
+            const folded = isUnnamed ? texts : usual, names = texts.filter(text => !folded.includes(text));
+            const spans = (showsUsualPredicates && !isInList ? [...names, ...folded] : names).map(predicateSpan);
+            if (isStill(variables, before))
+                spans.push(stillSpan(before === variables.states.length - 1));
+            else if (names.length === 0)
+                spans.push(textSpan("No predicate describes this step", "unnamed"));
+            return folded.length === 0 || isInList ? spans : [...spans, foldedPredicatesButton(folded.length)];
+        }
+        // An Alloy trace never ends, so nothing changes after the last state. A
+        // step before it without a change cannot be observed, which is marked.
+        function stillSpan(isAfterLastState) {
+            const span = textSpan(isAfterLastState ? "Nothing changes after this" : "This step changes nothing",
+                isAfterLastState ? "unnamed" : "unobservable");
+            span.title = isAfterLastState ? "The trace stays in the last state" : "The states before and after this step are the same";
+            return span;
+        }
+        function foldedPredicatesButton(count) {
+            return modernButton(showsUsualPredicates ? "Hide the others" : count + (count === 1 ? " other also holds" : " others also hold"),
+                "Other predicates of the model that hold for this step, which the command does not ask for or which tell less about it", ev => {
+                    ev.stopPropagation();
+                    showsUsualPredicates = !showsUsualPredicates;
+                    makePaneTitles(view.variables, view.panes.length);
+                }, "fold");
+        }
+        // The name of a predicate as words, as "set up infusion relay" for
+        // setUpInfusionRelay. A word in capitals stays.
+        function inWords(name) {
+            const words = name.match(/\p{Lu}+(?!\p{Ll})|\p{Lu}?\p{Ll}+|\p{N}+|[^\p{L}\p{N}_]+/gu) || [name];
+            return words.map(word => /^(\p{Lu}{2,}|I)$/u.test(word) ? word : word.toLowerCase()).join(" ");
+        }
+        function predicateSpan(text) {
+            const predicate = textSpan("", "predicate"), at = text.indexOf("[");
+            predicate.title = text + "\nThis predicate of the model holds for the step." +
+                (at < 0 ? "" : " Its arguments are in brackets.");
+            if (!isModern())
+                predicate.textContent = text;
+            else if (at < 0)
+                predicate.append(textSpan(inWords(text), "action"));
+            else
+                predicate.append(textSpan(inWords(text.slice(0, at)), "action"), " (" + text.slice(at + 1, -1) + ")");
+            return predicate;
         }
         // The predicates of the step to a state, above the state.
         function stepRow(variables, before) {
-            const predicates = predicatesOf(variables, before);
+            const predicates = predicatesOf(variables, before, true);
             if (predicates.length === 0)
                 return [];
             const row = document.createElement("div");
             row.className = "predicates";
+            if (isModern())
+                row.append(textSpan("Step " + (before + 1), "stepNumber"));
             row.append(...predicates);
             return [row];
         }
@@ -877,6 +971,15 @@
             div.textContent = "";
             if (!variables)
                 return;
+            if (isModern())
+                variables.states.forEach((_, state) => div.append(stateBox(variables, state), stepDiv(variables, state)));
+            else
+                addStatesOfJavaLook(div, variables);
+            div.scrollTop = scroll;
+            for (const shown of [...div.querySelectorAll(".shown")].reverse())
+                shown.scrollIntoView({ block: "nearest" });
+        }
+        function addStatesOfJavaLook(div, variables) {
             const last = variables.states.length - 1;
             for (let state = 0; state <= last; state++)
                 div.appendChild(stateDiv(variables, state));
@@ -886,9 +989,6 @@
             back.append(...stepRow(variables, last), textSpan("\u21ba " + (last === 0 ? "Nothing changes in this trace" : "Back to state " + variables.loop), "title"));
             back.addEventListener("click", () => showStep(last));
             div.appendChild(back);
-            div.scrollTop = scroll;
-            div.children[variables.before + 1].scrollIntoView({ block: "nearest" });
-            div.children[variables.before].scrollIntoView({ block: "nearest" });
         }
         // The titles of the graphs of a trace.
         function makePaneTitles(variables, count) {
@@ -907,7 +1007,7 @@
                 [textSpan("Before: state " + before, ""), textSpan("After: state " + after, "")]));
             const predicates = predicatesOf(variables, before);
             if (predicates.length > 0)
-                stepDiv.append(isModern() ? "State " + before + " \u2192 " + after : "Step from state " + before + " to state " + after + ":", ...predicates);
+                stepDiv.append(isModern() ? stepTitle(variables) : "Step from state " + before + " to state " + after + ":", ...predicates);
         }
         // The arrow keys walk through the steps, and Home and End go to the
         // first and the last one.
@@ -1718,7 +1818,7 @@
                 return graphs;
             const { before, after } = variables;
             if (isStepWithoutChange(variables))
-                return [{ ...graphs[0], title: "State " + before + " \u00b7 nothing changes in this step" }];
+                return [{ ...graphs[0], title: "State " + before + " \u00b7 " + (isEndOfTrace(variables, before) ? "the trace stays here" : "nothing changes in this step") }];
             return [{ ...graphs[0], title: "Before \u00b7 state " + before }, { ...graphs[1], title: "After \u00b7 state " + after }];
         }
         const viewNames = { viz: "Graph", table: "Table", tree: "Tree", txt: "Text" };
@@ -1793,7 +1893,7 @@
             const next = modernButton("\u203a", "Next step (\u2192)", () => showStep(before + 1));
             previous.disabled = before <= 0;
             next.disabled = before >= last;
-            return [previous, textSpan("Step " + (before + 1) + " of " + (last + 1), "step"), next];
+            return [previous, textSpan(isEndOfTrace(view.variables, before) ? "Last state" : "Step " + (before + 1) + " of " + stepCount(view.variables), "step"), next];
         }
         // The button for a new trace or instance, with the other kinds in a menu.
         function newButtons(buttons) {
@@ -1820,7 +1920,7 @@
                 button.className = inside.some(item => item.on) ? "chip on" : "chip";
                 buttons.push(button);
             }
-            const projection = modernToolbarButton(b, b.text.replace(": none", ""));
+            const projection = modernToolbarButton(b, withoutModulePaths(b.text.replace(": none", "")));
             projection.id = "projection";
             return [...buttons, projection];
         }

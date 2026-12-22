@@ -1,3 +1,12 @@
+## 0.1.11 (Buffadoo)
+
+- Each step of a trace has the name of the predicate that the `run` command requires at that step, written as words, as in "set up infusion relay" for `setUpInfusionRelay`. Its arguments are in brackets. Other predicates that also hold for the step are behind "N others also hold".
+- In the trace on the left a state is a box with its values, and a step is an arrow between two states with its name and what it changes.
+- A step for which the model has no predicate says so, and a step that changes nothing is marked.
+- The magic layout of a trace no longer projects over a type, which hid the atoms that change.
+- Names in cards, arrows and lists have no module path. The tooltip shows it.
+- A model that a command can run no longer has errors about ambiguous names in the editor, and has its Execute links.
+
 ## 0.1.10 (Buffadoo)
 
 - The modern theme draws the graph itself: atoms are cards with their values in two columns, arrows are curved lines with a label, and many unchanged values are folded.

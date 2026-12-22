@@ -216,7 +216,9 @@ export async function activate(context: vscode.ExtensionContext) {
 
 	let clientOptions: LanguageClientOptions = {
 		documentSelector: [{ scheme: 'file', language: 'alloy' }, { scheme: 'file', language: 'markdown' }],
-		middleware : middleware
+		middleware : middleware,
+		// A model that can run then has no errors in the editor. Java's server has no such option.
+		initializationOptions: { resolvesNamesAsCommands: true }
 	};
 
 	// Create the language client
@@ -419,6 +421,12 @@ export async function activate(context: vscode.ExtensionContext) {
 		focusVisualizer = true;
 		client.sendNotification("OpenModel", link);
 	}
+	// A projection hides the atoms of a type, which can be those that a step changes, so the graphs of a
+	// trace have none until the user chooses one.
+	let showsTrace = false;
+	function magicLayout(id: number) {
+		return { id: id, action: "magicLayout", withoutProjection: showsTrace };
+	}
 	function needsMagicLayout(view: { file: string, themeFile: string }): boolean {
 		const isNewInstance = instanceOpened && view.file !== shownInstanceFile;
 		instanceOpened = false;
@@ -579,7 +587,7 @@ export async function activate(context: vscode.ExtensionContext) {
 			case "magic":
 				if (await yesno("This will clear your original customizations. Are you sure?", "Yes, clear them", "No, keep them")) {
 					themeSetByUser = false;
-					client.sendNotification("VizAction", { id: id, action: "magicLayout" });
+					client.sendNotification("VizAction", magicLayout(id));
 				}
 				break;
 		}
@@ -659,13 +667,15 @@ export async function activate(context: vscode.ExtensionContext) {
 		if (message.method === "showViz" || message.method === "measureTexts")
 			vizGraphId = message.data.id;
 		// The server answers each of these actions with the changed view.
+		if (message.method === "showViz")
+			showsTrace = typeof message.data.projection.changesOnly === "boolean";
 		const choice = message.method === "showViz" ? firstChoice(message.data.projection) : null;
 		if (choice !== null) {
 			client.sendNotification("VizAction", { id: message.data.id, action: choice, on: true });
 			return;
 		}
 		if (message.method === "showViz" && needsMagicLayout(message.data)) {
-			client.sendNotification("VizAction", { id: message.data.id, action: "magicLayout" });
+			client.sendNotification("VizAction", magicLayout(message.data.id));
 			return;
 		}
 		if (message.method === "showViz") {
