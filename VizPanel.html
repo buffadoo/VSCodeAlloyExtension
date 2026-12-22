@@ -38,12 +38,12 @@
         #exportMsg { color: #ff0000; }
         #exportDialog .buttons { text-align: right; margin-top: 10px; }
         #exportDialog .buttons button { margin-left: 6px; }
-        .menu div:hover { background: #3875d7; color: #ffffff; }
+        .menu div:hover, .menu div.open { background: #3875d7; color: #ffffff; }
         .menu div.disabled, .menu div.disabled:hover { background: none; color: #a0a0a0; }
         #menubar { display: flex; flex: none; background: #f6f6f6; border-bottom: 1px solid #c0c0c0;
                    font: 12px "Lucida Grande", sans-serif; }
         #menubar span { padding: 3px 10px; cursor: default; }
-        #menubar span:hover { background: #3875d7; color: #ffffff; }
+        #menubar span:hover, #menubar span.open { background: #3875d7; color: #ffffff; }
         #main { display: flex; flex: 1 1 auto; min-height: 0; }
         #states { display: none; flex: none; width: 320px; min-width: 140px; resize: horizontal; overflow: auto;
                  border-right: 1px solid #c0c0c0; background: #ffffff; font: 12px "Lucida Grande", sans-serif; }
@@ -907,12 +907,6 @@
                 instanceMenu.appendChild(row);
             }
         }
-        document.getElementById("instanceMenuButton").addEventListener("click", ev => {
-            const r = ev.target.getBoundingClientRect();
-            instanceMenu.style.left = (r.left + window.scrollX) + "px";
-            instanceMenu.style.top = (r.bottom + window.scrollY) + "px";
-            instanceMenu.style.display = "block";
-        });
         window.addEventListener("keydown", ev => {
             if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey)
                 return;
@@ -930,18 +924,17 @@
         // File > Export To: the extension chooses the file and asks the
         // server for the export.
         const fileMenu = document.getElementById("fileMenu"), exportMenu = document.getElementById("exportMenu");
-        document.getElementById("fileMenuButton").addEventListener("click", ev => {
-            const r = ev.target.getBoundingClientRect();
-            fileMenu.style.left = (r.left + window.scrollX) + "px";
-            fileMenu.style.top = (r.bottom + window.scrollY) + "px";
-            fileMenu.style.display = "block";
-        });
-        document.getElementById("exportToItem").addEventListener("click", ev => {
-            const r = ev.target.getBoundingClientRect();
-            exportMenu.style.left = (r.right + window.scrollX) + "px";
-            exportMenu.style.top = (r.top + window.scrollY) + "px";
-            exportMenu.style.display = "block";
-        });
+        // Export To opens its menu when the mouse is on it, and the other items
+        // of the File menu close it.
+        for (const item of fileMenu.children)
+            item.addEventListener("mouseenter", () => {
+                const isExportTo = item.id === "exportToItem";
+                item.classList.toggle("open", isExportTo);
+                if (isExportTo)
+                    return showMenu(exportMenu, item.getBoundingClientRect().right, item.getBoundingClientRect().top);
+                exportMenu.style.display = "none";
+                document.getElementById("exportToItem").classList.remove("open");
+            });
         // File > Open..., Close and Close All of Java's VizGUI.
         for (const item of fileMenu.querySelectorAll("[data-item]"))
             item.addEventListener("click", () => {
@@ -1130,12 +1123,6 @@
             vscode.postMessage({ method: "themeMenu", data: { id: currentId, item: item, themeFile: view.themeFile,
                                                               changedStates: view.themeChangedStates } });
         }
-        document.getElementById("themeMenuButton").addEventListener("click", ev => {
-            const r = ev.target.getBoundingClientRect();
-            themeMenu.style.left = (r.left + window.scrollX) + "px";
-            themeMenu.style.top = (r.bottom + window.scrollY) + "px";
-            themeMenu.style.display = "block";
-        });
         for (const item of themeMenu.children)
             item.addEventListener("click", () => {
                 hideMenus();
@@ -1170,9 +1157,7 @@
                 projectionMenu.appendChild(div);
             }
             const r = button.getBoundingClientRect();
-            projectionMenu.style.left = (r.left + window.scrollX) + "px";
-            projectionMenu.style.top = (r.bottom + window.scrollY) + "px";
-            projectionMenu.style.display = "block";
+            showMenu(projectionMenu, r.left, r.bottom);
         }
 
         window.addEventListener("message", event => {
@@ -1288,13 +1273,45 @@
         });
 
         function hideMenus() {
-            popup.style.display = "none";
-            fileMenu.style.display = "none";
-            instanceMenu.style.display = "none";
-            exportMenu.style.display = "none";
-            projectionMenu.style.display = "none";
-            themeMenu.style.display = "none";
+            for (const menu of document.querySelectorAll(".menu"))
+                menu.style.display = "none";
+            for (const item of document.querySelectorAll("#menubar .open, .menu .open"))
+                item.classList.remove("open");
         }
+        // Shows a menu at a point of the window, moved to the left when it does
+        // not fit.
+        function showMenu(menu, left, top) {
+            menu.style.display = "block";
+            const right = document.documentElement.clientWidth - menu.offsetWidth;
+            menu.style.left = (Math.max(0, Math.min(left, right)) + window.scrollX) + "px";
+            menu.style.top = (top + window.scrollY) + "px";
+        }
+        // The menu bar: a click opens a menu or closes it, and while one is
+        // open the mouse opens the others by moving onto them.
+        function openBarMenu(button) {
+            hideMenus();
+            button.classList.add("open");
+            const r = button.getBoundingClientRect();
+            showMenu(document.getElementById(button.id.replace("Button", "")), r.left, r.bottom);
+        }
+        for (const button of document.querySelectorAll("#menubar span")) {
+            button.addEventListener("mousedown", ev => {
+                ev.preventDefault();
+                if (button.classList.contains("open"))
+                    hideMenus();
+                else
+                    openBarMenu(button);
+            });
+            button.addEventListener("mouseenter", () => {
+                if (!button.classList.contains("open") && document.querySelector("#menubar .open"))
+                    openBarMenu(button);
+            });
+        }
+        window.addEventListener("keydown", ev => {
+            if (ev.key === "Escape")
+                hideMenus();
+        });
+        window.addEventListener("blur", hideMenus);
         for (const item of popup.children)
             item.addEventListener("click", () => {
                 hideMenus();
@@ -1309,10 +1326,7 @@
                 }
             });
         window.addEventListener("mousedown", ev => {
-            if (!popup.contains(ev.target) && !projectionMenu.contains(ev.target) && !themeMenu.contains(ev.target)
-                && !fileMenu.contains(ev.target) && !exportMenu.contains(ev.target) && !instanceMenu.contains(ev.target)
-                && ev.target.tagName !== "CANVAS" && ev.target.id !== "projection" && ev.target.id !== "themeMenuButton"
-                && ev.target.id !== "fileMenuButton" && ev.target.id !== "instanceMenuButton")
+            if (!ev.target.closest(".menu, #menubar span") && ev.target.tagName !== "CANVAS")
                 hideMenus();
         });
         if (vscode) vscode.postMessage({ method: "ready" });

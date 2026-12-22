@@ -1,3 +1,6 @@
+## 0.1.3 (Buffadoo)
+- The menus of the visualizer work as a menu bar: only one is open at a time, a second click or Escape closes it, and moving the mouse goes to the next menu. Export To opens when the mouse is on it.
+
 ## 0.1.2 (Buffadoo)
 
 - The visualizer shows a trace in a column on the left: the variables of each state, with what changed since the state before. The graphs on the right show the states before and after the step.
