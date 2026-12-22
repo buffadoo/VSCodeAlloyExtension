@@ -383,14 +383,19 @@ export async function activate(context: vscode.ExtensionContext) {
 	let themeSetByUser = false;
 	const themeChanges = ["themeText", "themeSelect", "themeClick", "themeValue"];
 	// The first instance shows the sigs of the atoms, and the first trace only
-	// what changed. After that the choices of the user in the projection menu
+	// what the predicate of the step changed. After that the choices of the user in the projection menu
 	// stay.
-	let showSigsSet = false, changesOnlySet = false;
-	function firstChoice(projection: { showsSigs?: boolean | null, changesOnly?: boolean | null }): string | null {
+	let showSigsSet = false, predicateChangesOnlySet = false, changesOnlySet = false;
+	function firstChoice(projection: { showsSigs?: boolean | null, predicateChangesOnly?: boolean | null, changesOnly?: boolean | null }): string | null {
 		if (!showSigsSet && typeof projection.showsSigs === "boolean") {
 			showSigsSet = true;
 			if (!projection.showsSigs)
 				return "showSigs";
+		}
+		if (!predicateChangesOnlySet && typeof projection.predicateChangesOnly === "boolean") {
+			predicateChangesOnlySet = true;
+			if (!projection.predicateChangesOnly)
+				return "predicateChangesOnly";
 		}
 		if (!changesOnlySet && typeof projection.changesOnly === "boolean") {
 			changesOnlySet = true;

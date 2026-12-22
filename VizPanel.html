@@ -71,13 +71,14 @@
         .predicate { display: inline-block; margin: 1px 6px 1px 0; padding: 2px 9px; border-radius: 9px; background: #7a3e9d;
                      color: #ffffff; font: bold 13px Menlo, monospace; overflow-wrap: anywhere; }
         #states .predicates { padding: 0 0 5px; }
+        #states .predicate { max-width: calc(100% - 26px); box-sizing: border-box; }
         #states .predicates::before { content: "\2193"; color: #7a3e9d; font: bold 15px "Lucida Grande", sans-serif; margin-right: 6px; }
         #stepPredicates { flex: none; padding: 6px 8px; background: #f3eaf8; border-bottom: 1px solid #d9c3e6;
                           font: bold 13px "Lucida Grande", sans-serif; color: #7a3e9d; }
         #stepPredicates:empty { display: none; }
         #stepPredicates .predicate { font-size: 16px; padding: 3px 12px; margin-left: 8px; margin-right: 0; border-radius: 12px; }
-        #states .row { padding: 1px 0; white-space: nowrap; }
-        #states .row .toggle { display: inline-block; width: 14px; color: #606060; }
+        #states .row { padding: 1px 0; overflow-wrap: anywhere; text-indent: -28px; }
+        #states .row .toggle { display: inline-block; width: 14px; text-indent: 0; color: #606060; }
         #states .row .value { padding-left: 14px; }
         #states .row .count { color: #808080; padding-left: 8px; }
         #states .removed { color: #b3261e; }
@@ -586,8 +587,21 @@
             span.className = className;
             return span;
         }
+        // A sig with more atoms than this shows only the atoms that it got and lost.
+        const longValue = 4;
+        function longChangeCell({ values, added, removed }) {
+            const cell = textSpan("", "value");
+            if (added.length > 0)
+                cell.append(textSpan("+ " + added.join(", ") + "\u00a0\u00a0", "added"));
+            if (removed.length > 0)
+                cell.append(textSpan("\u2212 " + removed.join(", ") + "\u00a0\u00a0", "removed"));
+            cell.append(textSpan("now " + values.length, "count"));
+            return cell;
+        }
         function valueCell(variable) {
             const { values, added, removed } = variable;
+            if (isChanged(variable) && values.length > longValue)
+                return longChangeCell(variable);
             const cell = textSpan("", "value");
             const isPlain = !variable.isSig && values.length === 1;
             cell.append(isPlain ? "" : "{");
@@ -606,7 +620,7 @@
         function treeRow(depth, text) {
             const row = document.createElement("div");
             row.className = "row";
-            row.style.paddingLeft = depth * 14 + "px";
+            row.style.paddingLeft = depth * 14 + 28 + "px";
             row.append(textSpan("", "toggle"), text);
             return row;
         }
@@ -630,7 +644,7 @@
         }
         function variableRow(variable, depth, text) {
             const row = treeRow(depth, text);
-            row.append(valueCell(variable));
+            row.append(" ", valueCell(variable));
             return row;
         }
         // The sigs, in each sig its atoms, and in each atom its fields.
@@ -650,15 +664,27 @@
             });
             return [...sigs, ...trees];
         }
-        // What changed in a state, by atom, and below it what stayed the same,
-        // closed. The first state has everything in the closed part.
+        // The changes that are shown open: those that the predicates of the step
+        // are about or, when there are none, all if they are few.
+        function openChanges(changed) {
+            const inFocus = changed.filter(v => v.isInFocus);
+            const showsAll = !view.projection.predicateChangesOnly || (inFocus.length === 0 && changed.length <= smallTrace);
+            return showsAll ? changed : inFocus;
+        }
+        // What changed in a state, by atom, and below it the other changes and
+        // what stayed the same, closed. The first state has everything in the
+        // closed part.
         function stateRows(variables, state) {
             const all = variables.states[state].map(v => state > 0 ? v : { ...v, added: [], removed: [] });
             const changed = all.filter(isChanged), same = all.filter(v => !isChanged(v));
-            const rows = changed.filter(v => v.isSig).map(v => variableRow(v, 0, v.name));
-            for (const [atom, fields] of Map.groupBy(changed.filter(v => !v.isSig), v => v.atom))
+            const open = openChanges(changed), others = changed.filter(v => !open.includes(v));
+            const rows = open.filter(v => v.isSig).map(v => variableRow(v, 0, v.name));
+            for (const [atom, fields] of Map.groupBy(open.filter(v => !v.isSig), v => v.atom))
                 rows.push(treeRow(0, atom), ...fields.map(v => variableRow(v, 1, v.field)));
             const isSmall = all.length <= smallTrace;
+            if (others.length > 0)
+                rows.push(foldedRows("others" + state, 0, "Other changes", others.length, false,
+                    () => variableTree(others, "others" + state, 1, false)));
             if (same.length > 0)
                 rows.push(foldedRows("state" + state, 0, state > 0 ? "Unchanged" : "Values", same.length, isSmall && state === 0,
                     () => variableTree(same, "state" + state, 1, isSmall)));
@@ -719,8 +745,8 @@
             back.addEventListener("click", () => showStep(last));
             div.appendChild(back);
             div.scrollTop = scroll;
-            div.children[variables.before].scrollIntoView({ block: "nearest" });
             div.children[variables.before + 1].scrollIntoView({ block: "nearest" });
+            div.children[variables.before].scrollIntoView({ block: "nearest" });
         }
         // The titles of the graphs of a trace.
         function makePaneTitles(variables, count) {
@@ -1335,10 +1361,13 @@
                 });
                 projectionMenu.appendChild(div);
             });
-            // Hides what is the same in the states shown, without a trace null,
+            // Hides what is the same in the states shown, and the changes that the
+            // predicates of the step are not about, both without a trace null,
             // and shows the sig of each atom, for a metamodel null.
-            const { changesOnly, showsSigs } = view.projection;
+            const { changesOnly, predicateChangesOnly, showsSigs } = view.projection;
             addChoice("Only what changed", "changesOnly", changesOnly);
+            if (changesOnly)
+                addChoice("Only the changes of the predicate", "predicateChangesOnly", predicateChangesOnly);
             addChoice("Sig and parents of each atom", "showSigs", showsSigs);
             const r = button.getBoundingClientRect();
             // Java shows it at (10, 10) of the button.

@@ -1,3 +1,10 @@
+## 0.1.7 (Buffadoo)
+
+- A step is named after its action, such as `sendForReview[QualitySystemVersion0]`, and no longer after the test predicate that uses the action.
+- The graph and the column show the changes that the predicate of the step is about. The rest is in a closed tree "Other changes" in the column. "Only the changes of the predicate" in the projection menu turns this off.
+- The names of sigs and atoms are without the path of their module, unless two sigs have the same name.
+- For a sig with many atoms the column shows only the atoms that it got and lost.
+
 ## 0.1.6 (Buffadoo)
 
 - The predicates of a step stand out: as a colored label between the states in the column, and in a bar above the graphs.
