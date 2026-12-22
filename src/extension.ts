@@ -178,6 +178,7 @@ export async function activate(context: vscode.ExtensionContext) {
 		args: ["-jar", alloyJar, "ls", port.toString()],
 		options: serverExecOptions
 	};
+	const serverName = languageServerPath ? "C++ Alloy" : "Java Alloy";
 	outputChannel.appendLine("language server: " + serverExec.command + " " + serverExec.args!.join(" "));
 
 	type nil = null | undefined;
@@ -287,7 +288,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	lsProc = spawn(serverExec.command, serverExec.args, serverExec.options);
 
 	lsProc.on("exit", (code, signal) => {
-		outputChannel.appendLine("Alloy JAR process exited. code: " + code + (signal ? "; signal: " + signal : ""));
+		outputChannel.appendLine(serverName + " language server exited. code: " + code + (signal ? "; signal: " + signal : ""));
 	});
 	lsProc.on("error", (err) => {
 		outputChannel.appendLine("ERROR CREATING ALLOY PROCESS: " + err);
@@ -297,7 +298,7 @@ export async function activate(context: vscode.ExtensionContext) {
 										" Error: " + err.message);
 	});
 	if (lsProc.pid){
-		outputChannel.appendLine("Alloy language server process (Alloy JAR) started. PID: " + lsProc.pid);
+		outputChannel.appendLine(serverName + " language server started. PID: " + lsProc.pid);
 	}
 
 	lsProc.stdout.on("data", data => {
