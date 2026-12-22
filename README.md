@@ -45,3 +45,8 @@ This extension is bundled with a [custom version](https://github.com/s-arash/org
 
 Java (8 or higher) must be installed and included in PATH.
 
+## Credits
+
+The original extension was written by [Arash Sahebolamri](https://github.com/s-arash/VSCodeAlloyExtension). This version is maintained by Buffadoo and is based on version 0.8.1 of the original.
+
+It has the same commands as the original extension, so uninstall the original (`ArashSahebolamri.alloy`) before you install this one.

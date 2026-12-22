@@ -1,4 +1,8 @@
-## Unreleased
+## 1.0.0
+- First version by Buffadoo, based on version 0.8.1 of the Alloy extension by Arash Sahebolamri.
+- Added the setting `alloy.languageServerPath`, which runs the language server of the C++ version of Alloy.
+- Added the visualizer in VS Code, with the C++ language server.
+- Added the commands Execute Latest Command, Show Metamodel and Show Parse Tree.
 - Added syntax highlighting for Alloy 6, with the temporal keywords. The extension no longer needs the extension alloy-vscode.
 
 ## 0.8.1

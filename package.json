@@ -1,12 +1,12 @@
 {
     "name": "alloy",
-    "displayName": "Alloy",
+    "displayName": "Alloy (Buffadoo)",
     "description": "support for the Alloy modelling language",
-    "version": "0.8.1",
-    "publisher": "ArashSahebolamri",
+    "version": "1.0.0",
+    "publisher": "Buffadoo",
     "repository": {
         "type": "git",
-        "url": "https://github.com/s-arash/org.alloytools.alloy/tree/ls"
+        "url": "https://github.com/buffadoo/VSCodeAlloyExtension.git"
     },
     "engines": {
         "vscode": "^1.75.0"
@@ -190,8 +190,14 @@
         "Alloy"
     ],
     "author": {
-        "name": "Arash Sahebolamri"
+        "name": "Buffadoo"
     },
+    "contributors": [
+        {
+            "name": "Arash Sahebolamri",
+            "url": "https://github.com/s-arash/VSCodeAlloyExtension"
+        }
+    ],
     "qna": "marketplace",
     "scripts": {
         "vscode:prepublish": "npm run compile",
