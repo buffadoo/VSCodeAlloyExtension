@@ -25,7 +25,7 @@
         #toolbar button:disabled { color: #a0a0a0; }
         #toolbar button:disabled img { opacity: 0.4; filter: grayscale(1); }
         #toolbar .divider { width: 1px; height: 40px; margin: 0 5px; background: #c0c0c0; }
-        #toolbar #projection { font-size: 13px; background: #ffffff; border: 1px solid #b0b0b0; margin-left: 6px; }
+        #toolbar #projection, #toolbar #inside { font-size: 13px; background: #ffffff; border: 1px solid #b0b0b0; margin-left: 6px; }
         #projectionMenu .first:not(:first-child) { border-top: 1px solid #c0c0c0; }
         #trace { flex: none; width: 100%; height: 50px; background: #eeeeee; border-bottom: 1px solid #c0c0c0; }
         #panes { display: flex; flex: 1 1 auto; min-height: 0; }
@@ -183,6 +183,7 @@
         </div>
     </div>
     <div id="projectionMenu" class="menu"></div>
+    <div id="insideMenu" class="menu"></div>
     <div id="themeMenu" class="menu">
         <div data-item="load">Load Theme...</div>
         <div data-item="save">Save Theme</div>
@@ -213,6 +214,7 @@
         const traceCanvas = document.getElementById("trace");
         const popup = document.getElementById("popup");
         const projectionMenu = document.getElementById("projectionMenu");
+        const insideMenu = document.getElementById("insideMenu");
         const themeMenu = document.getElementById("themeMenu");
 
         function fontOf(bold, size = 12) {
@@ -570,6 +572,8 @@
                 }
                 button.addEventListener("click", () => toolbarClick(b.name, button));
                 toolbar.appendChild(button);
+                if (b.name === "projection" && view.projection.inside && view.projection.inside.length > 0)
+                    toolbar.appendChild(insideButton());
                 if (b.name === "tree") {
                     const divider = document.createElement("div");
                     divider.className = "divider";
@@ -1348,6 +1352,37 @@
             });
             projectionMenu.appendChild(div);
         }
+        // The relations whose atoms are drawn inside each other or can be, which
+        // Java does not have.
+        function insideButton() {
+            const count = view.projection.inside.filter(item => item.on).length;
+            const button = document.createElement("button");
+            button.id = "inside";
+            button.textContent = "Draw inside: " + (count === 0 ? "none" : count === 1 ? "1 relation" : count + " relations");
+            button.title = "Draw the atoms of a relation inside each other";
+            button.addEventListener("click", () => openInsideMenu(button));
+            return button;
+        }
+        // "WorkInstruction.versions" for "versions :  a/WorkInstruction -> a/Version".
+        function fieldName(item) {
+            const sig = item.title.slice(item.title.indexOf(" :  ") + 4).split(" -> ")[0];
+            return sig.slice(sig.lastIndexOf("/") + 1) + "." + item.name;
+        }
+        function openInsideMenu(button) {
+            insideMenu.textContent = "";
+            view.projection.inside.forEach((item, i) => {
+                const div = document.createElement("div");
+                div.title = item.title;
+                div.append(imageOf(item.on ? "cb1" : "cb0"), fieldName(item));
+                div.addEventListener("click", () => {
+                    hideMenus();
+                    sendAction({ action: "drawInside", index: i });
+                });
+                insideMenu.appendChild(div);
+            });
+            const r = button.getBoundingClientRect();
+            showMenu(insideMenu, r.left + 10, r.top + 10);
+        }
         function openProjectionMenu(button) {
             if (!view)
                 return;
@@ -1364,11 +1399,12 @@
             // Hides what is the same in the states shown, and the changes that the
             // predicates of the step are not about, both without a trace null,
             // and shows the sig of each atom, for a metamodel null.
-            const { changesOnly, predicateChangesOnly, showsSigs } = view.projection;
+            const { changesOnly, predicateChangesOnly, showsSigs, lightColors } = view.projection;
             addChoice("Only what changed", "changesOnly", changesOnly);
             if (changesOnly)
                 addChoice("Only the changes of the predicate", "predicateChangesOnly", predicateChangesOnly);
             addChoice("Sig and parents of each atom", "showSigs", showsSigs);
+            addChoice("Light colours", "lightColors", lightColors);
             const r = button.getBoundingClientRect();
             // Java shows it at (10, 10) of the button.
             showMenu(projectionMenu, r.left + 10, r.top + 10);

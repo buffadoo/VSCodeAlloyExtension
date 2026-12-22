@@ -1,3 +1,9 @@
+## 0.1.8 (Buffadoo)
+
+- "Draw inside" in the toolbar draws the atoms of a relation inside each other, such as the versions of a work instruction. The values of an atom are lines in its box, with the value before and after a step. The list has the relations by which each atom has at most one whole. The theme panel has the choice for every relation, and a theme file saves it.
+- An arrow from a part back to its whole is hidden. When it goes to another atom, it is thick and red.
+- The graph has light colours with a darker border. "Light colours" in the projection menu turns this off.
+
 ## 0.1.7 (Buffadoo)
 
 - A step is named after its action, such as `sendForReview[QualitySystemVersion0]`, and no longer after the test predicate that uses the action.
