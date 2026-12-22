@@ -51,6 +51,7 @@
         #states .state.shown { background: #eaf2fd; border-left-color: #3875d7; }
         #states .state .title { font-weight: bold; padding-bottom: 2px; }
         #states .state .title .part { font-weight: normal; color: #3875d7; padding-left: 8px; }
+        #states .predicates { display: block; padding: 0 0 3px; font: 12px Menlo, monospace; color: #7a3e9d; overflow-wrap: anywhere; }
         #states table { border-collapse: collapse; margin-left: 12px; }
         #states td { padding: 1px 14px 1px 0; vertical-align: top; }
         #states tr.same td { color: #808080; }
@@ -58,8 +59,9 @@
         #states .added { color: #1b7a34; }
         #paneTitles { display: none; flex: none; background: #ffffff; border-bottom: 1px solid #e0e0e0;
                       font: bold 12px "Lucida Grande", sans-serif; color: #3875d7; }
-        #paneTitles span { flex: 1 1 0; padding: 3px 8px; }
-        #paneTitles span + span { border-left: 1px solid #c0c0c0; }
+        #paneTitles > span { flex: 1 1 0; padding: 3px 8px; }
+        #paneTitles > span + span { border-left: 1px solid #c0c0c0; }
+        #paneTitles .predicates { font: 12px Menlo, monospace; color: #7a3e9d; padding-left: 12px; }
         #right { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
         #views { display: none; flex: 1 1 auto; min-height: 0; }
         #views .text { flex: 1 1 0; overflow: auto; min-width: 0; margin: 0; padding: 4px;
@@ -529,9 +531,15 @@
                 row.insertCell().textContent = variable.name;
                 row.append(valueCell(state > 0 ? variable : { ...variable, added: [], removed: [] }));
             }
-            div.append(title, table);
+            div.append(title, ...predicatesOf(variables, state - 1), table);
             div.addEventListener("click", () => showStep(Math.max(0, state - 1)));
             return div;
+        }
+        // The predicates of the model that hold for the step from the state, as
+        // TLA+ names the action of each step.
+        function predicatesOf(variables, before) {
+            const texts = before < 0 ? [] : variables.predicates[before];
+            return texts.length > 0 ? [textSpan(texts.join("  "), "predicates")] : [];
         }
         function showStep(before) {
             sendAction({ action: "showState", state: before });
@@ -549,7 +557,7 @@
             const back = document.createElement("div");
             back.className = "state";
             back.classList.toggle("shown", variables.before === last);
-            back.append(textSpan("\u21ba Back to state " + variables.loop, "title"));
+            back.append(textSpan("\u21ba Back to state " + variables.loop, "title"), ...predicatesOf(variables, last));
             back.addEventListener("click", () => showStep(last));
             div.appendChild(back);
             div.scrollTop = scroll;
@@ -562,6 +570,8 @@
             div.style.display = variables && count === 2 ? "flex" : "none";
             if (variables)
                 div.replaceChildren(textSpan("Before: state " + variables.before, ""), textSpan("After: state " + variables.after, ""));
+            if (variables)
+                div.lastChild.append(...predicatesOf(variables, variables.before));
         }
         // The arrow keys walk through the steps, and Home and End go to the
         // first and the last one.

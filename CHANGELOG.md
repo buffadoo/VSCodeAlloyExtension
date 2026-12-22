@@ -1,6 +1,7 @@
 ## 0.1.2 (Buffadoo)
 
 - The visualizer shows a trace in a column on the left: the variables of each state, with what changed since the state before. The graphs on the right show the states before and after the step.
+- Each step of the trace shows the predicates of the model that hold for it, with their arguments, such as `delete[File2]`. These are the predicates that refer to the next state with `'` or `after`.
 - The arrow keys walk through the steps of the trace; Home and End go to the first and the last one.
 - "Only what changed" in the projection menu hides the atoms and the arrows that are the same in both states. It is on at first; turn it off to see the full instance.
 
