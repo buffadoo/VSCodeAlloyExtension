@@ -1,7 +1,10 @@
-## 1.0.0
-- First version by Buffadoo, based on version 0.8.1 of the Alloy extension by Arash Sahebolamri.
-- Added the setting `alloy.languageServerPath`, which runs the language server of the C++ version of Alloy.
+## 0.1.0 (Buffadoo)
+- First version by Buffadoo, based on version 0.8.1 of the Alloy extension by Arash Sahebolamri. The version numbers start again at 0.1.0; the versions below are those of the original extension.
+- The extension includes the C++ version of Alloy and runs its language server by default, so Java is no longer needed for editing, running commands and the visualizer.
+- Added the setting `alloy.languageServerPath`, which names another program of the C++ version of Alloy.
+- Added the setting `alloy.useJavaLanguageServer`, which runs the language server of Java Alloy instead, for testing.
 - Added the visualizer in VS Code, with the C++ language server.
+- The visualizer and the output of commands stay visible when their panel moves to another window.
 - Added the commands Execute Latest Command, Show Metamodel and Show Parse Tree.
 - Added syntax highlighting for Alloy 6, with the temporal keywords. The extension no longer needs the extension alloy-vscode.
 

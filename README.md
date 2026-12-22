@@ -28,7 +28,7 @@ This extension provides rich support for the [Alloy](http://alloytools.org/) spe
 
 - Syntax highlighting for Alloy 6, also in Alloy code blocks of Markdown files. Uninstall the extension alloy-vscode if you have it: its highlighting replaces this one and does not know the Alloy 6 keywords.
 
-This extension is bundled with a [custom version](https://github.com/s-arash/org.alloytools.alloy/tree/ls) of the Alloy analyzer JAR that implements the Language Server Protocol.
+This extension includes the C++ version of Alloy, which runs the language server, the commands and the visualizer. For the Alloy editor window it also includes a [custom version](https://github.com/s-arash/org.alloytools.alloy/tree/ls) of the Alloy analyzer JAR that implements the Language Server Protocol.
 ## Tips
 
 - To change Alloy settings (SAT solver, allow warnings, etc.) open the command palette (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>), and find the command `Open Alloy Editor`. This will open the bundled Alloy analyzer.
@@ -43,7 +43,8 @@ This extension is bundled with a [custom version](https://github.com/s-arash/org
 
 ## Requirements
 
-Java (8 or higher) must be installed and included in PATH.
+- The package is for one platform, which its file name gives.
+- Java (8 or higher) is needed only for the command `Open Editor`, and for the setting `alloy.useJavaLanguageServer`, which runs the language server of Java Alloy for testing.
 
 ## Credits
 

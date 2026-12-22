@@ -164,13 +164,15 @@ export async function activate(context: vscode.ExtensionContext) {
 
 	let port: number = Math.floor(randomNumber(49152, 65535));
 	let serverExecOptions: ExecutableOptions = {stdio: "pipe"};
-	// The C++ version of Alloy (alloy-cpp) runs the language server when the
-	// setting alloy.languageServerPath names its "alloy" program; otherwise
-	// the Java Alloy jar runs it. The jar still runs the editor and the
-	// visualizer.
-	const languageServerPath: string = vscode.workspace.getConfiguration("alloy").get("languageServerPath", "");
-	let serverExec: Executable = languageServerPath ? {
-		command: languageServerPath,
+	// The C++ version of Alloy (alloy-cpp) runs the language server: the
+	// program that the setting alloy.languageServerPath names, or else the
+	// one in the extension. The Java Alloy jar runs it only when the setting
+	// alloy.useJavaLanguageServer is on, for testing.
+	const configuration = vscode.workspace.getConfiguration("alloy");
+	const useJava: boolean = configuration.get("useJavaLanguageServer", false);
+	const alloyProgram: string = configuration.get("languageServerPath", "") || context.asAbsolutePath(path.join("bin", "alloy"));
+	let serverExec: Executable = !useJava ? {
+		command: alloyProgram,
 		args: ["ls", port.toString()],
 		options: serverExecOptions
 	} : {
@@ -178,7 +180,7 @@ export async function activate(context: vscode.ExtensionContext) {
 		args: ["-jar", alloyJar, "ls", port.toString()],
 		options: serverExecOptions
 	};
-	const serverName = languageServerPath ? "C++ Alloy" : "Java Alloy";
+	const serverName = useJava ? "Java Alloy" : "C++ Alloy";
 	outputChannel.appendLine("language server: " + serverExec.command + " " + serverExec.args!.join(" "));
 
 	type nil = null | undefined;
@@ -228,7 +230,7 @@ export async function activate(context: vscode.ExtensionContext) {
 		debugLog("Client ready, registering notification handlers...");
 		
 		client.onNotification("alloy/showExecutionOutput", (req: { message: string, messageType: number, bold: boolean }) => {
-			getWebViewPanel().webview.postMessage(req);
+			postToLogPanel(req);
 		});
 
 		outputChannel.appendLine("About to register OpenModel handler");
@@ -292,9 +294,9 @@ export async function activate(context: vscode.ExtensionContext) {
 	});
 	lsProc.on("error", (err) => {
 		outputChannel.appendLine("ERROR CREATING ALLOY PROCESS: " + err);
-		vscode.window.showErrorMessage((languageServerPath ?
-										"Could not start the Alloy language server " + languageServerPath + "." :
-										"Could not start the Alloy process, make sure Java is installed and included in PATH.") +
+		vscode.window.showErrorMessage((useJava ?
+										"Could not start the Alloy process, make sure Java is installed and included in PATH." :
+										"Could not start the Alloy language server " + alloyProgram + ".") +
 										" Error: " + err.message);
 	});
 	if (lsProc.pid){
@@ -314,7 +316,18 @@ export async function activate(context: vscode.ExtensionContext) {
 		}
 	});
 
+	// VS Code loads the page of a panel again when the panel moves to another
+	// window. A page says that it is ready each time it is loaded, and then
+	// gets all messages that it needs to show the same as before.
 	let _webViewPanel: vscode.WebviewPanel | null;
+	let logPanelReady = false;
+	let logMessages: any[] = [];
+	const postToLogPanel = (message: any) => {
+		const panel = getWebViewPanel();
+		logMessages.push(message);
+		if (logPanelReady)
+			panel.webview.postMessage(message);
+	};
 	let getWebViewPanel = () => {
 		if (_webViewPanel) {
 			if (!_webViewPanel.visible) {
@@ -342,8 +355,10 @@ export async function activate(context: vscode.ExtensionContext) {
 			webViewPanelOptions
 		);
 
-		_webViewPanel.webview.html = alloyWebViewContent;
+		logPanelReady = false;
+		logMessages = [];
 		_webViewPanel.webview.onDidReceiveMessage(handleWebViewMessage);
+		_webViewPanel.webview.html = alloyWebViewContent;
 		_webViewPanel.onDidDispose(() => {
 			_webViewPanel = null;
 		});
@@ -351,11 +366,11 @@ export async function activate(context: vscode.ExtensionContext) {
 		return _webViewPanel;
 	};
 
-	// The panel of the visualizer of the C++ language server. Messages are
-	// kept until its webview says it is ready.
+	// The panel of the visualizer of the C++ language server, and the messages
+	// that make its page show the current view.
 	let _vizPanel: vscode.WebviewPanel | null = null;
 	let vizPanelReady = false;
-	let vizPanelQueue: any[] = [];
+	let vizViewMessages: any[] = [];
 	// The visualizer that the panel shows, which the server forgets when
 	// the panel closes.
 	let vizGraphId: number | null = null;
@@ -514,7 +529,7 @@ export async function activate(context: vscode.ExtensionContext) {
 	function postToVizPanel(message: any) {
 		if (!_vizPanel) {
 			vizPanelReady = false;
-			vizPanelQueue = [];
+			vizViewMessages = [];
 			_vizPanel = vscode.window.createWebviewPanel(
 				"alloyVisualizer",
 				"Alloy Visualizer",
@@ -526,9 +541,8 @@ export async function activate(context: vscode.ExtensionContext) {
 				switch (req.method) {
 					case "ready":
 						vizPanelReady = true;
-						for (const queued of vizPanelQueue)
-							_vizPanel!.webview.postMessage(queued);
-						vizPanelQueue = [];
+						for (const viewMessage of vizViewMessages)
+							_vizPanel!.webview.postMessage(viewMessage);
 						break;
 					case "measuredTexts":
 						client.sendNotification("MeasuredTexts", req.data);
@@ -585,15 +599,24 @@ export async function activate(context: vscode.ExtensionContext) {
 					client.sendNotification("VizAction", { id: message.data.id, action: "mode", mode: mode });
 			}
 		}
+		// showViz replaces the whole view, and showGraph the drawing of one pane.
+		if (message.method === "showViz")
+			vizViewMessages = [];
+		else if (message.method === "showGraph")
+			vizViewMessages = vizViewMessages.filter(m => m.method !== "showGraph" || m.data.pane !== message.data.pane);
+		vizViewMessages.push(message);
 		if (vizPanelReady)
 			_vizPanel.webview.postMessage(message);
-		else
-			vizPanelQueue.push(message);
 	}
 
 	// Separate message handler function
-	function handleWebViewMessage(req: {method: "model" | "stop" | "instanceCreated", data: any}) {
+	function handleWebViewMessage(req: {method: "ready" | "model" | "stop" | "instanceCreated", data: any}) {
 		switch (req.method) {
+			case "ready":
+				logPanelReady = true;
+				for (const message of logMessages)
+					_webViewPanel!.webview.postMessage(message);
+				break;
 			case "model":
 				client.sendNotification("OpenModel", req.data.link);
 				latestInstanceLink = req.data.link;

@@ -2,7 +2,7 @@
     "name": "alloy",
     "displayName": "Alloy (Buffadoo)",
     "description": "support for the Alloy modelling language",
-    "version": "1.0.0",
+    "version": "0.1.0",
     "publisher": "Buffadoo",
     "repository": {
         "type": "git",
@@ -68,7 +68,12 @@
                     "alloy.languageServerPath": {
                         "type": "string",
                         "default": "",
-                        "description": "Path of the alloy program of the C++ version of Alloy (alloy-cpp), which then runs the language server. When empty, the Java Alloy jar runs it. The editor and the visualizer run with the jar."
+                        "description": "Path of another alloy program of the C++ version of Alloy (alloy-cpp) to run the language server. When empty, the program in the extension runs it."
+                    },
+                    "alloy.useJavaLanguageServer": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "For testing: run the language server and the visualizer of Java Alloy instead of the C++ version. Needs Java. Reload the window after a change."
                     }
                 }
             }
@@ -202,6 +207,7 @@
     "scripts": {
         "vscode:prepublish": "npm run compile",
         "compile": "tsc -p ./",
+        "package-extension": "node scripts/package.js",
         "watch": "tsc -watch -p ./",
         "postinstall": "node ./node_modules/vscode/bin/install",
         "test": "npm run compile && node ./node_modules/vscode/bin/test"
